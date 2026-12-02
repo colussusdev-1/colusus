@@ -1,3 +1,4 @@
+
 import {
     useCallback,
     useEffect,
@@ -47,10 +48,7 @@ const getAuthorName = (author) => {
         return "Colossus Editorial";
     }
 
-    if (
-        typeof author ===
-        "string"
-    ) {
+    if (typeof author === "string") {
         return author;
     }
 
@@ -64,378 +62,223 @@ const getAuthorName = (author) => {
 };
 
 const AdminBlog = () => {
-    const [
-        posts,
-        setPosts,
-    ] = useState([]);
+    const [posts, setPosts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [search, setSearch] = useState("");
+    const [status, setStatus] = useState("ALL");
+    const [actionLoading, setActionLoading] = useState("");
 
-    const [
-        loading,
-        setLoading,
-    ] = useState(true);
+    const loadPosts = useCallback(async () => {
+        try {
+            setLoading(true);
+            setError("");
 
-    const [
-        error,
-        setError,
-    ] = useState("");
+            const result = await getAdminPosts({
+                page: 1,
+                limit: 100,
+                status: status === "ALL" ? "" : status,
+            });
 
-    const [
-        search,
-        setSearch,
-    ] = useState("");
+            const nextPosts = Array.isArray(result?.data)
+                ? result.data
+                : [];
 
-    const [
-        status,
-        setStatus,
-    ] = useState("ALL");
+            setPosts(nextPosts);
+        } catch (err) {
+            console.error("Failed to load admin blog:", err);
 
-    const [
-        actionLoading,
-        setActionLoading,
-    ] = useState("");
-
-    const loadPosts =
-        useCallback(
-            async () => {
-                try {
-                    setLoading(true);
-                    setError("");
-
-                    const result =
-                        await getAdminPosts({
-                            page: 1,
-                            limit: 100,
-                            status:
-                                status ===
-                                    "ALL"
-                                    ? ""
-                                    : status,
-                        });
-
-                    const nextPosts =
-                        Array.isArray(
-                            result?.data,
-                        )
-                            ? result.data
-                            : [];
-
-                    setPosts(
-                        nextPosts,
-                    );
-                } catch (
-                err
-                ) {
-                    console.error(
-                        "Failed to load admin blog:",
-                        err,
-                    );
-
-                    setError(
-                        err?.message ||
-                        "Unable to load journal articles.",
-                    );
-                } finally {
-                    setLoading(
-                        false,
-                    );
-                }
-            },
-            [status],
-        );
+            setError(
+                err?.message ||
+                "Unable to load journal articles."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, [status]);
 
     useEffect(() => {
         loadPosts();
     }, [loadPosts]);
 
-    const filteredPosts =
-        useMemo(() => {
-            const query =
-                search
-                    .trim()
-                    .toLowerCase();
+    const filteredPosts = useMemo(() => {
+        const query = search.trim().toLowerCase();
 
-            if (!query) {
-                return posts;
-            }
+        if (!query) {
+            return posts;
+        }
 
-            return posts.filter(
-                (post) => {
-                    const title =
-                        String(
-                            post?.title ||
-                            "",
-                        ).toLowerCase();
+        return posts.filter((post) => {
+            const title = String(
+                post?.title || ""
+            ).toLowerCase();
 
-                    const category =
-                        String(
-                            typeof post?.category ===
-                                "string"
-                                ? post.category
-                                : post?.category
-                                    ?.name ||
-                                "",
-                        ).toLowerCase();
+            const category = String(
+                typeof post?.category === "string"
+                    ? post.category
+                    : post?.category?.name || ""
+            ).toLowerCase();
 
-                    const author =
-                        getAuthorName(
-                            post?.author,
-                        ).toLowerCase();
+            const author = getAuthorName(
+                post?.author
+            ).toLowerCase();
 
-                    return (
-                        title.includes(
-                            query,
-                        ) ||
-                        category.includes(
-                            query,
-                        ) ||
-                        author.includes(
-                            query,
-                        )
-                    );
-                },
+            return (
+                title.includes(query) ||
+                category.includes(query) ||
+                author.includes(query)
             );
-        }, [
-            posts,
-            search,
-        ]);
+        });
+    }, [posts, search]);
 
-    const stats =
-        useMemo(() => {
-            return {
-                total:
-                    posts.length,
+    const stats = useMemo(() => {
+        return {
+            total: posts.length,
 
-                published:
-                    posts.filter(
-                        (post) =>
-                            post?.status ===
-                            "PUBLISHED",
-                    ).length,
+            published: posts.filter(
+                (post) => post?.status === "PUBLISHED"
+            ).length,
 
-                drafts:
-                    posts.filter(
-                        (post) =>
-                            post?.status ===
-                            "DRAFT",
-                    ).length,
+            drafts: posts.filter(
+                (post) => post?.status === "DRAFT"
+            ).length,
 
-                scheduled:
-                    posts.filter(
-                        (post) =>
-                            post?.status ===
-                            "SCHEDULED",
-                    ).length,
-            };
-        }, [posts]);
-
-    const handlePublish =
-        async (post) => {
-            const postId =
-                post?._id ||
-                post?.id;
-
-            if (!postId) {
-                return;
-            }
-
-            try {
-                setActionLoading(
-                    `publish-${postId}`,
-                );
-
-                await publishAdminPost(
-                    postId,
-                );
-
-                await loadPosts();
-            } catch (
-            err
-            ) {
-                console.error(
-                    "Failed to publish post:",
-                    err,
-                );
-
-                setError(
-                    err?.message ||
-                    "Unable to publish this article.",
-                );
-            } finally {
-                setActionLoading(
-                    "",
-                );
-            }
+            scheduled: posts.filter(
+                (post) => post?.status === "SCHEDULED"
+            ).length,
         };
+    }, [posts]);
 
-    const handleUnpublish =
-        async (post) => {
-            const postId =
-                post?._id ||
-                post?.id;
+    const handlePublish = async (post) => {
+        const postId = post?._id || post?.id;
 
-            if (!postId) {
-                return;
-            }
+        if (!postId) {
+            return;
+        }
 
-            try {
-                setActionLoading(
-                    `unpublish-${postId}`,
-                );
+        try {
+            setActionLoading(`publish-${postId}`);
 
-                await unpublishAdminPost(
-                    postId,
-                );
+            await publishAdminPost(postId);
+            await loadPosts();
+        } catch (err) {
+            console.error("Failed to publish post:", err);
 
-                await loadPosts();
-            } catch (
-            err
-            ) {
-                console.error(
-                    "Failed to unpublish post:",
-                    err,
-                );
+            setError(
+                err?.message ||
+                "Unable to publish this article."
+            );
+        } finally {
+            setActionLoading("");
+        }
+    };
 
-                setError(
-                    err?.message ||
-                    "Unable to unpublish this article.",
-                );
-            } finally {
-                setActionLoading(
-                    "",
-                );
-            }
-        };
+    const handleUnpublish = async (post) => {
+        const postId = post?._id || post?.id;
 
-    const handleToggleFeatured =
-        async (post) => {
-            const postId =
-                post?._id ||
-                post?.id;
+        if (!postId) {
+            return;
+        }
 
-            if (!postId) {
-                return;
-            }
+        try {
+            setActionLoading(`unpublish-${postId}`);
 
-            try {
-                setActionLoading(
-                    `featured-${postId}`,
-                );
+            await unpublishAdminPost(postId);
+            await loadPosts();
+        } catch (err) {
+            console.error("Failed to unpublish post:", err);
 
-                await setFeaturedPost(
-                    postId,
-                );
+            setError(
+                err?.message ||
+                "Unable to unpublish this article."
+            );
+        } finally {
+            setActionLoading("");
+        }
+    };
 
-                await loadPosts();
-            } catch (
-            err
-            ) {
-                console.error(
-                    "Failed to update featured state:",
-                    err,
-                );
+    const handleToggleFeatured = async (post) => {
+        const postId = post?._id || post?.id;
 
-                setError(
-                    err?.message ||
-                    "Unable to update featured state.",
-                );
-            } finally {
-                setActionLoading(
-                    "",
-                );
-            }
-        };
+        if (!postId) {
+            return;
+        }
 
-    const handleDelete =
-        async (post) => {
-            const postId =
-                post?._id ||
-                post?.id;
+        try {
+            setActionLoading(`featured-${postId}`);
 
-            if (!postId) {
-                return;
-            }
+            await setFeaturedPost(postId);
+            await loadPosts();
+        } catch (err) {
+            console.error(
+                "Failed to update featured state:",
+                err
+            );
 
-            const confirmed =
-                window.confirm(
-                    `Delete "${post?.title || "this article"}"? This action cannot be undone.`,
-                );
+            setError(
+                err?.message ||
+                "Unable to update featured state."
+            );
+        } finally {
+            setActionLoading("");
+        }
+    };
 
-            if (!confirmed) {
-                return;
-            }
+    const handleDelete = async (post) => {
+        const postId = post?._id || post?.id;
 
-            try {
-                setActionLoading(
-                    `delete-${postId}`,
-                );
+        if (!postId) {
+            return;
+        }
 
-                await deleteAdminPost(
-                    postId,
-                );
+        const confirmed = window.confirm(
+            `Delete "${post?.title || "this article"}"? This action cannot be undone.`
+        );
 
-                setPosts(
-                    (current) =>
-                        current.filter(
-                            (item) =>
-                                String(
-                                    item?._id ||
-                                    item?.id,
-                                ) !==
-                                String(
-                                    postId,
-                                ),
-                        ),
-                );
-            } catch (
-            err
-            ) {
-                console.error(
-                    "Failed to delete post:",
-                    err,
-                );
+        if (!confirmed) {
+            return;
+        }
 
-                setError(
-                    err?.message ||
-                    "Unable to delete this article.",
-                );
-            } finally {
-                setActionLoading(
-                    "",
-                );
-            }
-        };
+        try {
+            setActionLoading(`delete-${postId}`);
 
-    const hasFilters =
-        Boolean(
-            search.trim(),
-        ) ||
-        status !== "ALL";
+            await deleteAdminPost(postId);
+
+            setPosts((current) =>
+                current.filter(
+                    (item) =>
+                        String(item?._id || item?.id) !==
+                        String(postId)
+                )
+            );
+        } catch (err) {
+            console.error("Failed to delete post:", err);
+
+            setError(
+                err?.message ||
+                "Unable to delete this article."
+            );
+        } finally {
+            setActionLoading("");
+        }
+    };
+
+    const hasFilters = Boolean(search.trim()) || status !== "ALL";
 
     return (
         <section className="admin-blog">
             <BlogHeader />
 
-            <BlogStats
-                stats={stats}
-            />
+            <BlogStats stats={stats} />
 
             <BlogToolbar
                 search={search}
-                onSearchChange={(
-                    event,
-                ) =>
-                    setSearch(
-                        event.target
-                            .value,
-                    )
+                onSearchChange={(event) =>
+                    setSearch(event.target.value)
                 }
                 status={status}
-                onStatusChange={
-                    setStatus
-                }
-                statusOptions={
-                    STATUS_OPTIONS
-                }
+                onStatusChange={setStatus}
+                statusOptions={STATUS_OPTIONS}
             />
 
             <BlogError
@@ -445,45 +288,23 @@ const AdminBlog = () => {
 
             <div className="admin-blog__content">
                 {loading ? (
-                    <BlogLoading
-                        rows={6}
-                    />
-                ) : filteredPosts.length ===
-                    0 ? (
+                    <BlogLoading rows={6} />
+                ) : filteredPosts.length === 0 ? (
                     <BlogEmptyState
-                        hasFilters={
-                            hasFilters
-                        }
+                        hasFilters={hasFilters}
                         onClearFilters={() => {
-                            setSearch(
-                                "",
-                            );
-
-                            setStatus(
-                                "ALL",
-                            );
+                            setSearch("");
+                            setStatus("ALL");
                         }}
                     />
                 ) : (
                     <BlogTable
-                        posts={
-                            filteredPosts
-                        }
-                        actionLoading={
-                            actionLoading
-                        }
-                        onPublish={
-                            handlePublish
-                        }
-                        onUnpublish={
-                            handleUnpublish
-                        }
-                        onToggleFeatured={
-                            handleToggleFeatured
-                        }
-                        onDelete={
-                            handleDelete
-                        }
+                        posts={filteredPosts}
+                        actionLoading={actionLoading}
+                        onPublish={handlePublish}
+                        onUnpublish={handleUnpublish}
+                        onToggleFeatured={handleToggleFeatured}
+                        onDelete={handleDelete}
                     />
                 )}
             </div>

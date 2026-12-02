@@ -1,4 +1,3 @@
-
 import {
     useCallback,
     useEffect,
@@ -12,7 +11,6 @@ import {
 import PostHero from "./components/PostHero";
 import PostMeta from "./components/PostMeta";
 import PostContent from "./components/PostContent";
-import Comments from "./components/Comments";
 import RelatedPosts from "./components/RelatedPosts";
 import PostSkeleton from "./components/PostSkeleton";
 import PostNotFound from "./components/PostNotFound";
@@ -107,7 +105,7 @@ const BlogPost = () => {
                             nextRelated,
                         );
                     } catch (
-                    relatedError
+                        relatedError
                     ) {
                         console.error(
                             "Failed to load related posts:",
@@ -129,7 +127,7 @@ const BlogPost = () => {
                                 postId,
                             );
                         } catch (
-                        viewError
+                            viewError
                         ) {
                             console.error(
                                 "Failed to record post view:",
@@ -186,10 +184,6 @@ const BlogPost = () => {
         );
     }
 
-    const postId =
-        post._id ||
-        post.id;
-
     return (
         <main className="blog-post-page">
             <PostHero
@@ -204,22 +198,11 @@ const BlogPost = () => {
                 post={post}
             />
 
-            <Comments
-                postId={postId}
-                commentsEnabled={
-                    post.commentsEnabled !==
-                    false
-                }
-            />
-
-            {relatedPosts.length >
-                0 && (
-                    <RelatedPosts
-                        posts={
-                            relatedPosts
-                        }
-                    />
-                )}
+            {relatedPosts.length > 0 && (
+                <RelatedPosts
+                    posts={relatedPosts}
+                />
+            )}
         </main>
     );
 };

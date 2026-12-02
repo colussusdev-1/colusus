@@ -1,7 +1,5 @@
-
 import {
     ArrowUpRight,
-    Clock3,
 } from "lucide-react";
 
 import {
@@ -15,8 +13,7 @@ const formatDate = (date) => {
         return "";
     }
 
-    const parsedDate =
-        new Date(date);
+    const parsedDate = new Date(date);
 
     if (
         Number.isNaN(
@@ -36,16 +33,13 @@ const formatDate = (date) => {
     ).format(parsedDate);
 };
 
-const getAuthorName = (
-    author,
-) => {
+const getAuthorName = (author) => {
     if (!author) {
         return "Colossus";
     }
 
     if (
-        typeof author ===
-        "string"
+        typeof author === "string"
     ) {
         return author;
     }
@@ -78,14 +72,6 @@ const BlogCard = ({
     const author =
         getAuthorName(
             post.author,
-        );
-
-    const readingTime =
-        Math.max(
-            Number(
-                post.readingTime,
-            ) || 1,
-            1,
         );
 
     const category =
@@ -148,30 +134,13 @@ const BlogCard = ({
             </Link>
 
             <div className="blog-card__content">
-                <div className="blog-card__meta">
-                    {date && (
+                {date && (
+                    <div className="blog-card__meta">
                         <span className="blog-card__meta-date">
                             {date}
                         </span>
-                    )}
-
-                    {date && (
-                        <span
-                            className="blog-card__dot"
-                            aria-hidden="true"
-                        />
-                    )}
-
-                    <span className="blog-card__meta-reading">
-                        <Clock3
-                            size={12}
-                            strokeWidth={1.9}
-                        />
-
-                        {readingTime}{" "}
-                        min read
-                    </span>
-                </div>
+                    </div>
+                )}
 
                 <Link
                     to={`/blog/${post.slug}`}
@@ -238,4 +207,3 @@ const BlogCard = ({
 };
 
 export default BlogCard;
-

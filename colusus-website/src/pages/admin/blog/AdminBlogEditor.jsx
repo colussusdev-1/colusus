@@ -47,6 +47,10 @@ import api from "../../../services/api";
 import "./AdminBlogEditor.css";
 
 
+/* =========================================================
+   CONSTANTS
+========================================================= */
+
 const CATEGORY_OPTIONS = [
   "Migration Intelligence",
   "Migration Opportunities",
@@ -62,15 +66,17 @@ const EMPTY_FORM = {
   content: "",
   category: "Migration Intelligence",
   tags: [],
+
   coverImage: {
     url: "",
     publicId: "",
   },
+
   status: "DRAFT",
   scheduledFor: "",
   featured: false,
-  commentsEnabled: true,
   readingTime: 5,
+
   seo: {
     metaTitle: "",
     metaDescription: "",
@@ -80,14 +86,78 @@ const EMPTY_FORM = {
 
 
 /* =========================================================
-   HELPERS
+   RESPONSE HELPERS
 ========================================================= */
 
-const getPostId = (post) =>
+const unwrapResponse = (response) => {
+  let result = response;
+
+  for (let index = 0; index < 5; index += 1) {
+    if (
+      result?.data &&
+      typeof result.data === "object" &&
+      !Array.isArray(result.data)
+    ) {
+      result = result.data;
+      continue;
+    }
+
+    if (
+      result?.post &&
+      typeof result.post === "object"
+    ) {
+      result = result.post;
+      continue;
+    }
+
+    break;
+  }
+
+  return result;
+};
+
+
+const getPostId = (post) => (
   post?._id ||
   post?.id ||
-  "";
+  post?.post?._id ||
+  post?.post?.id ||
+  ""
+);
 
+
+const getPostSlug = (post) => (
+  post?.slug ||
+  post?.post?.slug ||
+  post?.article?.slug ||
+  ""
+);
+
+
+const createSlugFromTitle = (title) => {
+  return String(title || "")
+    .toLowerCase()
+    .trim()
+    .replace(/['"]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+
+const getErrorMessage = (
+  error,
+  fallback,
+) => (
+  error?.response?.data?.message ||
+  error?.response?.data?.error ||
+  error?.message ||
+  fallback
+);
+
+
+/* =========================================================
+   DATE HELPERS
+========================================================= */
 
 const normalizeDateTimeLocal = (value) => {
   if (!value) {
@@ -113,50 +183,106 @@ const normalizeDateTimeLocal = (value) => {
 };
 
 
+/* =========================================================
+   IMAGE HELPERS
+========================================================= */
+
+const normalizeCoverImage = (image) => {
+  if (!image) {
+    return {
+      url: "",
+      publicId: "",
+    };
+  }
+
+  if (typeof image === "string") {
+    return {
+      url: image,
+      publicId: "",
+    };
+  }
+
+  return {
+    url:
+      image.url ||
+      image.secure_url ||
+      image.src ||
+      "",
+
+    publicId:
+      image.publicId ||
+      image.public_id ||
+      "",
+  };
+};
+
+
+/* =========================================================
+   NORMALIZE POST
+
+   Converts the API response into the editor form structure.
+========================================================= */
+
 const normalizePost = (post) => {
-  if (!post) {
-    return EMPTY_FORM;
+  if (!post || typeof post !== "object") {
+    return {
+      ...EMPTY_FORM,
+      coverImage: { ...EMPTY_FORM.coverImage },
+      seo: { ...EMPTY_FORM.seo },
+      tags: [],
+    };
   }
 
   return {
     ...EMPTY_FORM,
+
     ...post,
+
+    title: post.title || "",
+    excerpt: post.excerpt || "",
+    content: post.content || "",
+
+    category:
+      post.category ||
+      "Migration Intelligence",
 
     tags: Array.isArray(post.tags)
       ? post.tags
       : [],
 
-    coverImage: {
-      url:
-        post.coverImage?.url ||
-        post.coverImage?.secure_url ||
-        post.coverImage ||
-        "",
+    coverImage: normalizeCoverImage(
+      post.coverImage,
+    ),
 
-      publicId:
-        post.coverImage?.publicId ||
-        post.coverImage?.public_id ||
-        "",
-    },
+    status: (
+      post.status || "DRAFT"
+    ).toUpperCase(),
 
-    scheduledFor:
-      normalizeDateTimeLocal(
-        post.scheduledFor,
-      ),
+    scheduledFor: normalizeDateTimeLocal(
+      post.scheduledFor,
+    ),
+
+    featured: Boolean(post.featured),
 
     readingTime:
       Number(post.readingTime) || 5,
 
     seo: {
       ...EMPTY_FORM.seo,
+
       ...(post.seo || {}),
 
-      keywords:
-        Array.isArray(
-          post.seo?.keywords,
-        )
-          ? post.seo.keywords
-          : [],
+      metaTitle:
+        post.seo?.metaTitle || "",
+
+      metaDescription:
+        post.seo?.metaDescription || "",
+
+      keywords: Array.isArray(
+        post.seo?.keywords,
+      )
+        ? post.seo.keywords
+        : [],
     },
   };
 };
@@ -167,40 +293,52 @@ const normalizePost = (post) => {
 ========================================================= */
 
 const AdminBlogEditor = () => {
-
   const navigate = useNavigate();
 
-  const { postId } = useParams();
+  const params = useParams();
 
-  const fileInputRef = useRef(null);
+  /*
+   * Supports:
+   *
+   * /admin/blog/:id/edit
+   * /admin/blog/:postId/edit
+   * /admin/blog/:blogId/edit
+   */
+
+  const postId =
+    params.postId ||
+    params.id ||
+    params.blogId ||
+    "";
 
   const isEditing = Boolean(postId);
+
+  const fileInputRef = useRef(null);
 
 
   /* =====================================================
      STATE
   ===================================================== */
 
-  const [form, setForm] =
-    useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_FORM,
+    coverImage: { ...EMPTY_FORM.coverImage },
+    seo: { ...EMPTY_FORM.seo },
+    tags: [],
+  }));
 
-  const [loading, setLoading] =
-    useState(isEditing);
+  const [loading, setLoading] = useState(isEditing);
 
-  const [saving, setSaving] =
-    useState(false);
+  const [saving, setSaving] = useState(false);
 
   const [uploadingImage, setUploadingImage] =
     useState(false);
 
-  const [error, setError] =
-    useState("");
+  const [error, setError] = useState("");
 
-  const [success, setSuccess] =
-    useState("");
+  const [success, setSuccess] = useState("");
 
-  const [tagInput, setTagInput] =
-    useState("");
+  const [tagInput, setTagInput] = useState("");
 
   const [keywordInput, setKeywordInput] =
     useState("");
@@ -210,56 +348,59 @@ const AdminBlogEditor = () => {
 
 
   /* =====================================================
-     LOAD
+     LOAD EXISTING POST
   ===================================================== */
 
-  const loadPost = useCallback(
-    async () => {
+  const loadPost = useCallback(async () => {
+    if (!postId) {
+      setLoading(false);
+      return;
+    }
 
-      if (!postId) {
-        return;
+    try {
+      setLoading(true);
+      setError("");
+      setSuccess("");
+
+      const response = await getAdminPost(postId);
+
+      const post = unwrapResponse(response);
+
+      if (
+        !post ||
+        typeof post !== "object" ||
+        Array.isArray(post) ||
+        !(
+          post._id ||
+          post.id ||
+          post.title ||
+          post.content
+        )
+      ) {
+        throw new Error(
+          "The article could not be found or the server returned invalid article data.",
+        );
       }
 
-      try {
+      setForm(normalizePost(post));
 
-        setLoading(true);
-        setError("");
+    } catch (loadError) {
+      console.error(
+        "Failed to load blog post:",
+        loadError,
+      );
 
-        const response =
-          await getAdminPost(
-            postId,
-          );
-
-        const post =
-          response?.data ||
-          response;
-
-        setForm(
-          normalizePost(post),
-        );
-
-      } catch (loadError) {
-
-        console.error(
-          "Failed to load blog post:",
+      setError(
+        getErrorMessage(
           loadError,
-        );
-
-        setError(
-          loadError?.response?.data?.message ||
-          loadError?.message ||
           "Unable to load this article.",
-        );
+        ),
+      );
 
-      } finally {
-
-        setLoading(false);
-
-      }
-
-    },
-    [postId],
-  );
+    } finally {
+      setLoading(false);
+    }
+  }, [postId]);
 
 
   useEffect(() => {
@@ -271,11 +412,7 @@ const AdminBlogEditor = () => {
      FIELD HELPERS
   ===================================================== */
 
-  const updateField = (
-    field,
-    value,
-  ) => {
-
+  const updateField = (field, value) => {
     setForm((current) => ({
       ...current,
       [field]: value,
@@ -286,11 +423,7 @@ const AdminBlogEditor = () => {
   };
 
 
-  const updateSeoField = (
-    field,
-    value,
-  ) => {
-
+  const updateSeoField = (field, value) => {
     setForm((current) => ({
       ...current,
 
@@ -310,9 +443,7 @@ const AdminBlogEditor = () => {
   ===================================================== */
 
   const addTag = () => {
-
-    const value =
-      tagInput.trim();
+    const value = tagInput.trim();
 
     if (!value) {
       return;
@@ -342,32 +473,23 @@ const AdminBlogEditor = () => {
   };
 
 
-  const removeTag = (
-    value,
-  ) => {
-
+  const removeTag = (value) => {
     setForm((current) => ({
       ...current,
 
       tags: current.tags.filter(
-        (tag) =>
-          tag !== value,
+        (tag) => tag !== value,
       ),
     }));
   };
 
 
-  const handleTagKeyDown = (
-    event,
-  ) => {
-
+  const handleTagKeyDown = (event) => {
     if (
       event.key === "Enter" ||
       event.key === ","
     ) {
-
       event.preventDefault();
-
       addTag();
     }
   };
@@ -378,9 +500,7 @@ const AdminBlogEditor = () => {
   ===================================================== */
 
   const addKeyword = () => {
-
-    const value =
-      keywordInput.trim();
+    const value = keywordInput.trim();
 
     if (!value) {
       return;
@@ -393,9 +513,7 @@ const AdminBlogEditor = () => {
           value.toLowerCase(),
       )
     ) {
-
       setKeywordInput("");
-
       return;
     }
 
@@ -416,10 +534,7 @@ const AdminBlogEditor = () => {
   };
 
 
-  const removeKeyword = (
-    value,
-  ) => {
-
+  const removeKeyword = (value) => {
     setForm((current) => ({
       ...current,
 
@@ -428,25 +543,19 @@ const AdminBlogEditor = () => {
 
         keywords:
           current.seo.keywords.filter(
-            (keyword) =>
-              keyword !== value,
+            (keyword) => keyword !== value,
           ),
       },
     }));
   };
 
 
-  const handleKeywordKeyDown = (
-    event,
-  ) => {
-
+  const handleKeywordKeyDown = (event) => {
     if (
       event.key === "Enter" ||
       event.key === ","
     ) {
-
       event.preventDefault();
-
       addKeyword();
     }
   };
@@ -456,28 +565,27 @@ const AdminBlogEditor = () => {
      CLOUDINARY UPLOAD
   ===================================================== */
 
-  const uploadCoverImage = async (
-    file,
-  ) => {
-
+  const uploadCoverImage = async (file) => {
     if (!file) {
       return;
     }
 
-    if (!file.type.startsWith("image/")) {
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/avif",
+    ];
 
+    if (!allowedTypes.includes(file.type)) {
       setError(
-        "Please select a valid image file.",
+        "Please select a JPG, PNG, WebP or AVIF image.",
       );
 
       return;
     }
 
-    if (
-      file.size >
-      8 * 1024 * 1024
-    ) {
-
+    if (file.size > 8 * 1024 * 1024) {
       setError(
         "Cover images must be 8MB or smaller.",
       );
@@ -486,54 +594,32 @@ const AdminBlogEditor = () => {
     }
 
     try {
-
       setUploadingImage(true);
 
       setError("");
       setSuccess("");
 
-      const formData =
-        new FormData();
+      const formData = new FormData();
 
-      formData.append(
-        "file",
-        file,
+      formData.append("file", file);
+
+      const response = await api.post(
+        "/admin/blog/media/upload",
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        },
       );
 
-      /*
-       * Existing Colossus media endpoint.
-       * Backend handles the Cloudinary upload.
-       */
-      const response =
-        await api.post(
-          "/admin/media/upload",
-          formData,
-          {
-            headers: {
-              "Content-Type":
-                "multipart/form-data",
-            },
-          },
-        );
+      const uploaded = unwrapResponse(response);
 
-      const uploaded =
-        response?.data?.data ||
-        response?.data;
+      const image = normalizeCoverImage(
+        uploaded?.coverImage || uploaded,
+      );
 
-      const imageUrl =
-        uploaded?.url ||
-        uploaded?.secure_url ||
-        uploaded?.coverImage?.url ||
-        "";
-
-      const publicId =
-        uploaded?.publicId ||
-        uploaded?.public_id ||
-        uploaded?.coverImage?.publicId ||
-        "";
-
-      if (!imageUrl) {
-
+      if (!image.url) {
         throw new Error(
           "Upload completed but no Cloudinary image URL was returned.",
         );
@@ -541,44 +627,32 @@ const AdminBlogEditor = () => {
 
       setForm((current) => ({
         ...current,
-
-        coverImage: {
-          url: imageUrl,
-          publicId,
-        },
+        coverImage: image,
       }));
 
-      setSuccess(
-        "Cover image uploaded.",
-      );
+      setSuccess("Cover image uploaded.");
 
     } catch (uploadError) {
-
       console.error(
         "Cover image upload failed:",
         uploadError,
       );
 
       setError(
-        uploadError?.response?.data?.message ||
-        uploadError?.message ||
-        "Unable to upload the cover image.",
+        getErrorMessage(
+          uploadError,
+          "Unable to upload the cover image.",
+        ),
       );
 
     } finally {
-
       setUploadingImage(false);
-
     }
   };
 
 
-  const handleFileChange = (
-    event,
-  ) => {
-
-    const file =
-      event.target.files?.[0];
+  const handleFileChange = (event) => {
+    const file = event.target.files?.[0];
 
     if (file) {
       uploadCoverImage(file);
@@ -588,16 +662,12 @@ const AdminBlogEditor = () => {
   };
 
 
-  const handleDrop = (
-    event,
-  ) => {
-
+  const handleDrop = (event) => {
     event.preventDefault();
 
     setDragActive(false);
 
-    const file =
-      event.dataTransfer.files?.[0];
+    const file = event.dataTransfer.files?.[0];
 
     if (file) {
       uploadCoverImage(file);
@@ -606,73 +676,70 @@ const AdminBlogEditor = () => {
 
 
   /* =====================================================
+     REMOVE COVER IMAGE
+  ===================================================== */
+
+  const removeCoverImage = () => {
+    setForm((current) => ({
+      ...current,
+
+      coverImage: {
+        url: "",
+        publicId: "",
+      },
+    }));
+
+    setError("");
+    setSuccess("");
+  };
+
+
+  /* =====================================================
      PAYLOAD
   ===================================================== */
 
-  const payload = useMemo(
-    () => ({
-      title:
-        form.title.trim(),
+  const payload = useMemo(() => ({
+    title: form.title.trim(),
 
-      excerpt:
-        form.excerpt.trim(),
+    excerpt: form.excerpt.trim(),
 
-      content:
-        form.content,
+    content: form.content,
 
-      category:
-        form.category,
+    category: form.category,
 
-      tags:
-        form.tags,
+    tags: form.tags,
 
-      coverImage:
-        form.coverImage,
+    coverImage: form.coverImage,
 
-      status:
-        form.status,
+    status: form.status,
 
-      scheduledFor:
-        form.scheduledFor
-          ? new Date(
-            form.scheduledFor,
-          ).toISOString()
-          : null,
+    scheduledFor: form.scheduledFor
+      ? new Date(
+        form.scheduledFor,
+      ).toISOString()
+      : null,
 
-      featured:
-        form.featured,
+    featured: form.featured,
 
-      commentsEnabled:
-        form.commentsEnabled,
+    readingTime:
+      Number(form.readingTime) || 5,
 
-      readingTime:
-        Number(
-          form.readingTime,
-        ) || 5,
+    seo: {
+      metaTitle: form.seo.metaTitle.trim(),
 
-      seo: {
-        metaTitle:
-          form.seo.metaTitle.trim(),
+      metaDescription:
+        form.seo.metaDescription.trim(),
 
-        metaDescription:
-          form.seo.metaDescription.trim(),
-
-        keywords:
-          form.seo.keywords,
-      },
-    }),
-    [form],
-  );
+      keywords: form.seo.keywords,
+    },
+  }), [form]);
 
 
   /* =====================================================
      VALIDATION
   ===================================================== */
 
-  const validate = (
-    nextStatus,
-  ) => {
-
+  const validate = (nextStatus) => {
     if (!form.title.trim()) {
       return "Article title is required.";
     }
@@ -689,7 +756,6 @@ const AdminBlogEditor = () => {
       nextStatus === "SCHEDULED" &&
       !form.scheduledFor
     ) {
-
       return (
         "Choose a date and time for publication."
       );
@@ -697,11 +763,8 @@ const AdminBlogEditor = () => {
 
     if (
       nextStatus === "SCHEDULED" &&
-      new Date(
-        form.scheduledFor,
-      ) <= new Date()
+      new Date(form.scheduledFor) <= new Date()
     ) {
-
       return (
         "Scheduled publication must be in the future."
       );
@@ -712,27 +775,20 @@ const AdminBlogEditor = () => {
 
 
   /* =====================================================
-     SAVE
+     SAVE ARTICLE
   ===================================================== */
 
   const handleSave = async (
-    nextStatus = form.status,
+    nextStatus = "DRAFT",
   ) => {
-
-    const validationError =
-      validate(nextStatus);
+    const validationError = validate(nextStatus);
 
     if (validationError) {
-
-      setError(
-        validationError,
-      );
-
+      setError(validationError);
       return;
     }
 
     try {
-
       setSaving(true);
 
       setError("");
@@ -746,27 +802,19 @@ const AdminBlogEditor = () => {
       let response;
 
       if (isEditing) {
-
-        response =
-          await updateAdminPost(
-            postId,
-            nextPayload,
-          );
-
+        response = await updateAdminPost(
+          postId,
+          nextPayload,
+        );
       } else {
-
-        response =
-          await createAdminPost(
-            nextPayload,
-          );
+        response = await createAdminPost(
+          nextPayload,
+        );
       }
 
-      const savedPost =
-        response?.data ||
-        response;
+      const savedPost = unwrapResponse(response);
 
-      const savedId =
-        getPostId(savedPost);
+      const savedId = getPostId(savedPost);
 
       setForm((current) => ({
         ...current,
@@ -781,11 +829,7 @@ const AdminBlogEditor = () => {
             : "Draft saved successfully.",
       );
 
-      if (
-        !isEditing &&
-        savedId
-      ) {
-
+      if (!isEditing && savedId) {
         navigate(
           `/admin/blog/${savedId}/edit`,
           {
@@ -795,118 +839,242 @@ const AdminBlogEditor = () => {
       }
 
     } catch (saveError) {
-
       console.error(
         "Failed to save article:",
         saveError,
       );
 
       setError(
-        saveError?.response?.data?.message ||
-        saveError?.message ||
-        "Unable to save this article.",
+        getErrorMessage(
+          saveError,
+          "Unable to save this article.",
+        ),
       );
 
     } finally {
-
       setSaving(false);
-
     }
   };
 
 
   /* =====================================================
-     PUBLISH
+     RESOLVE PUBLISHED ARTICLE URL
+
+     Prefer the actual slug returned by the API.
+     If necessary, retrieve the article again.
+     Finally, use a title-based fallback.
+  ===================================================== */
+
+  const resolvePublishedSlug = async (
+    response,
+    articleId,
+  ) => {
+    const publishedPost = unwrapResponse(response);
+
+    let slug = getPostSlug(publishedPost);
+
+    /*
+     * If the publish response does not contain
+     * a slug, retrieve the published article.
+     */
+
+    if (!slug && articleId) {
+      try {
+        const refreshedResponse = await getAdminPost(
+          articleId,
+        );
+
+        const refreshedPost = unwrapResponse(
+          refreshedResponse,
+        );
+
+        slug = getPostSlug(refreshedPost);
+
+      } catch (refreshError) {
+        console.warn(
+          "Could not retrieve the published article slug:",
+          refreshError,
+        );
+      }
+    }
+
+    /*
+     * Use the existing editor slug if available.
+     */
+
+    if (!slug && form.slug) {
+      slug = form.slug;
+    }
+
+    /*
+     * Final fallback for APIs that do not return
+     * the generated slug.
+     */
+
+    if (!slug) {
+      slug = createSlugFromTitle(form.title);
+    }
+
+    return slug;
+  };
+
+
+  /* =====================================================
+     PUBLISH ARTICLE
+
+     1. Validate the article.
+     2. Save all current editor changes.
+     3. Publish the article.
+     4. Resolve its public slug.
+     5. Navigate to the public article.
   ===================================================== */
 
   const handlePublish = async () => {
+    const validationError = validate("PUBLISHED");
 
-    if (!isEditing) {
-
-      await handleSave(
-        "PUBLISHED",
-      );
-
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
     try {
-
       setSaving(true);
 
       setError("");
       setSuccess("");
 
-      await publishAdminPost(
-        postId,
+      let articleId = postId;
+      let publishResponse;
+
+      /*
+       * EXISTING ARTICLE
+       */
+
+      if (isEditing) {
+        /*
+         * Save the latest editor content first.
+         */
+
+        await updateAdminPost(
+          postId,
+          {
+            ...payload,
+            status: "DRAFT",
+          },
+        );
+
+        /*
+         * Publish the updated article.
+         */
+
+        publishResponse = await publishAdminPost(
+          postId,
+        );
+
+      } else {
+        /*
+         * NEW ARTICLE
+         *
+         * Create the article directly as published.
+         */
+
+        publishResponse = await createAdminPost({
+          ...payload,
+          status: "PUBLISHED",
+        });
+
+        const createdPost = unwrapResponse(
+          publishResponse,
+        );
+
+        articleId = getPostId(createdPost);
+      }
+
+      /*
+       * Resolve the actual public slug.
+       */
+
+      const publishedSlug = await resolvePublishedSlug(
+        publishResponse,
+        articleId,
       );
+
+      if (!publishedSlug) {
+        throw new Error(
+          "The article was published, but its public URL could not be determined.",
+        );
+      }
 
       setForm((current) => ({
         ...current,
         status: "PUBLISHED",
+        slug: publishedSlug,
       }));
 
-      setSuccess(
-        "Article published successfully.",
+      /*
+       * Redirect to the public blog article.
+       */
+
+      navigate(
+        `/blog/${encodeURIComponent(publishedSlug)}`,
       );
 
     } catch (publishError) {
+      console.error(
+        "Failed to publish article:",
+        publishError,
+      );
 
       setError(
-        publishError?.response?.data?.message ||
-        publishError?.message ||
-        "Unable to publish this article.",
+        getErrorMessage(
+          publishError,
+          "Unable to publish this article.",
+        ),
       );
 
     } finally {
-
       setSaving(false);
-
     }
   };
 
 
   /* =====================================================
-     SCHEDULE
+     SCHEDULE ARTICLE
   ===================================================== */
 
   const handleSchedule = async () => {
-
-    const validationError =
-      validate("SCHEDULED");
+    const validationError = validate("SCHEDULED");
 
     if (validationError) {
-
-      setError(
-        validationError,
-      );
-
+      setError(validationError);
       return;
     }
 
     if (!isEditing) {
-
-      await handleSave(
-        "SCHEDULED",
-      );
-
+      await handleSave("SCHEDULED");
       return;
     }
 
     try {
-
       setSaving(true);
 
       setError("");
       setSuccess("");
 
+      await updateAdminPost(
+        postId,
+        {
+          ...payload,
+          status: "DRAFT",
+        },
+      );
+
       await scheduleAdminPost(
         postId,
         {
-          scheduledFor:
-            new Date(
-              form.scheduledFor,
-            ).toISOString(),
+          scheduledFor: new Date(
+            form.scheduledFor,
+          ).toISOString(),
         },
       );
 
@@ -920,104 +1088,87 @@ const AdminBlogEditor = () => {
       );
 
     } catch (scheduleError) {
+      console.error(
+        "Failed to schedule article:",
+        scheduleError,
+      );
 
       setError(
-        scheduleError?.response?.data?.message ||
-        scheduleError?.message ||
-        "Unable to schedule this article.",
+        getErrorMessage(
+          scheduleError,
+          "Unable to schedule this article.",
+        ),
       );
 
     } finally {
-
       setSaving(false);
-
     }
   };
 
 
   /* =====================================================
-     FEATURED
+     FEATURED ARTICLE
   ===================================================== */
 
   const handleFeatureToggle = async () => {
-
     if (!isEditing) {
-
       setForm((current) => ({
         ...current,
-        featured:
-          !current.featured,
+        featured: !current.featured,
       }));
 
       return;
     }
 
     try {
-
       setSaving(true);
 
       setError("");
+      setSuccess("");
 
-      const response =
-        await setFeaturedPost(
-          postId,
-        );
+      const response = await setFeaturedPost(
+        postId,
+      );
 
-      const updatedPost =
-        response?.data ||
-        response;
+      const updatedPost = unwrapResponse(response);
 
       setForm((current) => ({
         ...current,
 
         featured:
-          typeof updatedPost?.featured ===
-            "boolean"
+          typeof updatedPost?.featured === "boolean"
             ? updatedPost.featured
             : !current.featured,
       }));
 
+      setSuccess(
+        "Featured setting updated.",
+      );
+
     } catch (featureError) {
+      console.error(
+        "Failed to update featured state:",
+        featureError,
+      );
 
       setError(
-        featureError?.response?.data?.message ||
-        featureError?.message ||
-        "Unable to update featured state.",
+        getErrorMessage(
+          featureError,
+          "Unable to update featured state.",
+        ),
       );
 
     } finally {
-
       setSaving(false);
-
     }
   };
 
 
   /* =====================================================
-     REMOVE IMAGE
-  ===================================================== */
-
-  const removeCoverImage = () => {
-
-    setForm((current) => ({
-      ...current,
-
-      coverImage: {
-        url: "",
-        publicId: "",
-      },
-    }));
-
-    setSuccess("");
-  };
-
-
-  /* =====================================================
-     LOADING
+     LOADING SCREEN
   ===================================================== */
 
   if (loading) {
-
     return (
       <main className="admin-blog-editor">
 
@@ -1040,15 +1191,57 @@ const AdminBlogEditor = () => {
 
 
   /* =====================================================
+     ERROR SCREEN
+  ===================================================== */
+
+  if (
+    isEditing &&
+    error &&
+    !form.title &&
+    !form.content
+  ) {
+    return (
+      <main className="admin-blog-editor">
+
+        <div className="admin-blog-editor__loading">
+
+          <div className="admin-blog-editor__notice is-error">
+            <X size={16} />
+            <span>{error}</span>
+          </div>
+
+          <button
+            type="button"
+            className="admin-blog-editor__button admin-blog-editor__button--ghost"
+            onClick={() => navigate("/admin/blog")}
+          >
+            <ArrowLeft size={15} />
+            Back to journal
+          </button>
+
+          <button
+            type="button"
+            className="admin-blog-editor__button admin-blog-editor__button--primary"
+            onClick={loadPost}
+          >
+            Try again
+          </button>
+
+        </div>
+
+      </main>
+    );
+  }
+
+
+  /* =====================================================
      RENDER
   ===================================================== */
 
   return (
     <main className="admin-blog-editor">
 
-      {/* =================================================
-                HEADER
-            ================================================= */}
+      {/* HEADER */}
 
       <header className="admin-blog-editor__header">
 
@@ -1059,7 +1252,6 @@ const AdminBlogEditor = () => {
             className="admin-blog-editor__back"
           >
             <ArrowLeft size={16} />
-
             Journal
           </Link>
 
@@ -1068,14 +1260,11 @@ const AdminBlogEditor = () => {
           <div className="admin-blog-editor__heading">
 
             <span>
-              {isEditing
-                ? "Edit article"
-                : "New article"}
+              {isEditing ? "Edit article" : "New article"}
             </span>
 
             <h1>
-              {form.title ||
-                "Untitled article"}
+              {form.title || "Untitled article"}
             </h1>
 
           </div>
@@ -1092,7 +1281,6 @@ const AdminBlogEditor = () => {
             {form.status}
           </span>
 
-
           <Link
             to="/admin/blog"
             className="admin-blog-editor__button admin-blog-editor__button--ghost"
@@ -1100,17 +1288,11 @@ const AdminBlogEditor = () => {
             Cancel
           </Link>
 
-
           <button
             type="button"
             className="admin-blog-editor__button admin-blog-editor__button--primary"
-            onClick={() =>
-              handleSave("DRAFT")
-            }
-            disabled={
-              saving ||
-              uploadingImage
-            }
+            onClick={() => handleSave("DRAFT")}
+            disabled={saving || uploadingImage}
           >
             {saving ? (
               <LoaderCircle
@@ -1129,16 +1311,13 @@ const AdminBlogEditor = () => {
       </header>
 
 
-      {/* =================================================
-                FEEDBACK
-            ================================================= */}
+      {/* FEEDBACK */}
 
       {(error || success) && (
         <div
-          className={`admin-blog-editor__notice ${error
-              ? "is-error"
-              : "is-success"
-            }`}
+          className={`admin-blog-editor__notice ${
+            error ? "is-error" : "is-success"
+          }`}
         >
           {error ? (
             <X size={15} />
@@ -1153,15 +1332,11 @@ const AdminBlogEditor = () => {
       )}
 
 
-      {/* =================================================
-                WORKSPACE
-            ================================================= */}
+      {/* WORKSPACE */}
 
       <div className="admin-blog-editor__workspace">
 
-        {/* =================================================
-                    LEFT / CONTENT
-                ================================================= */}
+        {/* LEFT COLUMN */}
 
         <div className="admin-blog-editor__content-column">
 
@@ -1177,9 +1352,7 @@ const AdminBlogEditor = () => {
                 </span>
 
                 <div>
-                  <h2>
-                    Article
-                  </h2>
+                  <h2>Article</h2>
 
                   <p>
                     Define the story and how it appears in the journal.
@@ -1213,9 +1386,7 @@ const AdminBlogEditor = () => {
                 />
 
                 <div className="editor-field__meta">
-                  <span>
-                    Primary journal headline
-                  </span>
+                  <span>Primary journal headline</span>
 
                   <span>
                     {form.title.length}/180
@@ -1243,16 +1414,14 @@ const AdminBlogEditor = () => {
                       )
                     }
                   >
-                    {CATEGORY_OPTIONS.map(
-                      (category) => (
-                        <option
-                          key={category}
-                          value={category}
-                        >
-                          {category}
-                        </option>
-                      ),
-                    )}
+                    {CATEGORY_OPTIONS.map((category) => (
+                      <option
+                        key={category}
+                        value={category}
+                      >
+                        {category}
+                      </option>
+                    ))}
                   </select>
 
                   <ChevronDown size={15} />
@@ -1285,6 +1454,7 @@ const AdminBlogEditor = () => {
               />
 
               <div className="editor-field__meta">
+
                 <span>
                   Used in journal cards and previews
                 </span>
@@ -1292,6 +1462,7 @@ const AdminBlogEditor = () => {
                 <span>
                   {form.excerpt.length}/500
                 </span>
+
               </div>
 
             </div>
@@ -1299,7 +1470,7 @@ const AdminBlogEditor = () => {
           </section>
 
 
-          {/* COVER */}
+          {/* COVER IMAGE */}
 
           <section className="editor-section">
 
@@ -1311,16 +1482,13 @@ const AdminBlogEditor = () => {
                 </span>
 
                 <div>
-                  <h2>
-                    Cover image
-                  </h2>
+                  <h2>Cover image</h2>
 
                   <p>
                     Upload directly from your device. Cloudinary handles storage and delivery.
                   </p>
                 </div>
               </div>
-
 
               <span className="editor-cloudinary">
                 <CloudUpload size={14} />
@@ -1344,27 +1512,18 @@ const AdminBlogEditor = () => {
               <div className="editor-media">
 
                 <img
-                  src={
-                    form.coverImage.url
-                  }
-                  alt={
-                    form.title ||
-                    "Article cover"
-                  }
+                  src={form.coverImage.url}
+                  alt={form.title || "Article cover"}
                 />
 
                 <div className="editor-media__details">
 
                   <div>
-
-                    <strong>
-                      Article cover
-                    </strong>
+                    <strong>Article cover</strong>
 
                     <span>
                       Cloudinary asset
                     </span>
-
                   </div>
 
 
@@ -1375,9 +1534,7 @@ const AdminBlogEditor = () => {
                       onClick={() =>
                         fileInputRef.current?.click()
                       }
-                      disabled={
-                        uploadingImage
-                      }
+                      disabled={uploadingImage}
                     >
                       <Upload size={14} />
                       Replace
@@ -1385,9 +1542,7 @@ const AdminBlogEditor = () => {
 
                     <button
                       type="button"
-                      onClick={
-                        removeCoverImage
-                      }
+                      onClick={removeCoverImage}
                       className="is-danger"
                     >
                       <Trash2 size={14} />
@@ -1404,10 +1559,9 @@ const AdminBlogEditor = () => {
 
               <button
                 type="button"
-                className={`editor-upload ${dragActive
-                    ? "is-dragging"
-                    : ""
-                  }`}
+                className={`editor-upload ${
+                  dragActive ? "is-dragging" : ""
+                }`}
                 onClick={() =>
                   fileInputRef.current?.click()
                 }
@@ -1419,9 +1573,7 @@ const AdminBlogEditor = () => {
                   setDragActive(false)
                 }
                 onDrop={handleDrop}
-                disabled={
-                  uploadingImage
-                }
+                disabled={uploadingImage}
               >
 
                 <div className="editor-upload__icon">
@@ -1432,13 +1584,10 @@ const AdminBlogEditor = () => {
                       className="is-spinning"
                     />
                   ) : (
-                    <ImagePlus
-                      size={22}
-                    />
+                    <ImagePlus size={22} />
                   )}
 
                 </div>
-
 
                 <div>
 
@@ -1450,13 +1599,10 @@ const AdminBlogEditor = () => {
 
                   <span>
                     Drop an image here or{" "}
-                    <b>
-                      browse device
-                    </b>
+                    <b>browse device</b>
                   </span>
 
                 </div>
-
 
                 <small>
                   JPG, PNG, WebP or AVIF · Max 8MB
@@ -1469,7 +1615,7 @@ const AdminBlogEditor = () => {
           </section>
 
 
-          {/* CONTENT */}
+          {/* ARTICLE CONTENT */}
 
           <section className="editor-section editor-section--body">
 
@@ -1481,16 +1627,13 @@ const AdminBlogEditor = () => {
                 </span>
 
                 <div>
-                  <h2>
-                    Content
-                  </h2>
+                  <h2>Content</h2>
 
                   <p>
                     Write the full article body.
                   </p>
                 </div>
               </div>
-
 
               <span className="editor-section__counter">
                 {form.content.length.toLocaleString()} characters
@@ -1503,16 +1646,11 @@ const AdminBlogEditor = () => {
 
               <div className="editor-body__bar">
 
-                <span>
-                  ARTICLE BODY
-                </span>
+                <span>ARTICLE BODY</span>
 
-                <span>
-                  Editorial content
-                </span>
+                <span>Editorial content</span>
 
               </div>
-
 
               <textarea
                 value={form.content}
@@ -1532,7 +1670,7 @@ Structure the article with useful sections, context and practical information.`}
           </section>
 
 
-          {/* DISCOVERY */}
+          {/* DISCOVERY AND SEO */}
 
           <section className="editor-section">
 
@@ -1544,9 +1682,7 @@ Structure the article with useful sections, context and practical information.`}
                 </span>
 
                 <div>
-                  <h2>
-                    Discovery & SEO
-                  </h2>
+                  <h2>Discovery & SEO</h2>
 
                   <p>
                     Help readers and search engines find the article.
@@ -1570,19 +1706,14 @@ Structure the article with useful sections, context and practical information.`}
                 <input
                   id="metaTitle"
                   type="text"
-                  value={
-                    form.seo.metaTitle
-                  }
+                  value={form.seo.metaTitle}
                   onChange={(event) =>
                     updateSeoField(
                       "metaTitle",
                       event.target.value,
                     )
                   }
-                  placeholder={
-                    form.title ||
-                    "SEO title"
-                  }
+                  placeholder={form.title || "SEO title"}
                   maxLength={180}
                 />
 
@@ -1604,9 +1735,7 @@ Structure the article with useful sections, context and practical information.`}
                     type="number"
                     min="1"
                     max="120"
-                    value={
-                      form.readingTime
-                    }
+                    value={form.readingTime}
                     onChange={(event) =>
                       updateField(
                         "readingTime",
@@ -1615,9 +1744,7 @@ Structure the article with useful sections, context and practical information.`}
                     }
                   />
 
-                  <span>
-                    min
-                  </span>
+                  <span>min</span>
 
                 </div>
 
@@ -1634,9 +1761,7 @@ Structure the article with useful sections, context and practical information.`}
 
               <textarea
                 id="metaDescription"
-                value={
-                  form.seo.metaDescription
-                }
+                value={form.seo.metaDescription}
                 onChange={(event) =>
                   updateSeoField(
                     "metaDescription",
@@ -1651,11 +1776,11 @@ Structure the article with useful sections, context and practical information.`}
             </div>
 
 
+            {/* TAGS */}
+
             <div className="editor-field">
 
-              <label>
-                Tags
-              </label>
+              <label>Tags</label>
 
               <div className="editor-tag-input">
 
@@ -1665,13 +1790,9 @@ Structure the article with useful sections, context and practical information.`}
                   type="text"
                   value={tagInput}
                   onChange={(event) =>
-                    setTagInput(
-                      event.target.value,
-                    )
+                    setTagInput(event.target.value)
                   }
-                  onKeyDown={
-                    handleTagKeyDown
-                  }
+                  onKeyDown={handleTagKeyDown}
                   placeholder="Type a tag and press Enter..."
                 />
 
@@ -1688,26 +1809,18 @@ Structure the article with useful sections, context and practical information.`}
               {form.tags.length > 0 && (
                 <div className="editor-tags">
 
-                  {form.tags.map(
-                    (tag) => (
-                      <span
-                        key={tag}
-                      >
-                        {tag}
+                  {form.tags.map((tag) => (
+                    <span key={tag}>
+                      {tag}
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            removeTag(
-                              tag,
-                            )
-                          }
-                        >
-                          <X size={12} />
-                        </button>
-                      </span>
-                    ),
-                  )}
+                      <button
+                        type="button"
+                        onClick={() => removeTag(tag)}
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
 
                 </div>
               )}
@@ -1715,11 +1828,11 @@ Structure the article with useful sections, context and practical information.`}
             </div>
 
 
+            {/* SEO KEYWORDS */}
+
             <div className="editor-field">
 
-              <label>
-                SEO keywords
-              </label>
+              <label>SEO keywords</label>
 
               <div className="editor-tag-input">
 
@@ -1727,25 +1840,17 @@ Structure the article with useful sections, context and practical information.`}
 
                 <input
                   type="text"
-                  value={
-                    keywordInput
-                  }
+                  value={keywordInput}
                   onChange={(event) =>
-                    setKeywordInput(
-                      event.target.value,
-                    )
+                    setKeywordInput(event.target.value)
                   }
-                  onKeyDown={
-                    handleKeywordKeyDown
-                  }
+                  onKeyDown={handleKeywordKeyDown}
                   placeholder="Type a keyword and press Enter..."
                 />
 
                 <button
                   type="button"
-                  onClick={
-                    addKeyword
-                  }
+                  onClick={addKeyword}
                 >
                   <Plus size={15} />
                 </button>
@@ -1756,26 +1861,20 @@ Structure the article with useful sections, context and practical information.`}
               {form.seo.keywords.length > 0 && (
                 <div className="editor-tags editor-tags--muted">
 
-                  {form.seo.keywords.map(
-                    (keyword) => (
-                      <span
-                        key={keyword}
-                      >
-                        {keyword}
+                  {form.seo.keywords.map((keyword) => (
+                    <span key={keyword}>
+                      {keyword}
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            removeKeyword(
-                              keyword,
-                            )
-                          }
-                        >
-                          <X size={12} />
-                        </button>
-                      </span>
-                    ),
-                  )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          removeKeyword(keyword)
+                        }
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
 
                 </div>
               )}
@@ -1787,26 +1886,19 @@ Structure the article with useful sections, context and practical information.`}
         </div>
 
 
-        {/* =================================================
-                    RIGHT / CONTROL COLUMN
-                ================================================= */}
+        {/* RIGHT COLUMN */}
 
         <aside className="admin-blog-editor__control-column">
 
-          {/* PUBLISH */}
+          {/* PUBLISHING */}
 
           <section className="control-card control-card--publish">
 
             <div className="control-card__header">
 
               <div>
-                <span>
-                  Publishing
-                </span>
-
-                <h2>
-                  Release
-                </h2>
+                <span>Publishing</span>
+                <h2>Release</h2>
               </div>
 
               <Sparkles size={16} />
@@ -1816,9 +1908,7 @@ Structure the article with useful sections, context and practical information.`}
 
             <div className="control-status">
 
-              <span>
-                Status
-              </span>
+              <span>Status</span>
 
               <strong
                 className={`control-status__value control-status__value--${form.status.toLowerCase()}`}
@@ -1832,13 +1922,8 @@ Structure the article with useful sections, context and practical information.`}
             <button
               type="button"
               className="control-primary"
-              onClick={
-                handlePublish
-              }
-              disabled={
-                saving ||
-                uploadingImage
-              }
+              onClick={handlePublish}
+              disabled={saving || uploadingImage}
             >
               {saving ? (
                 <LoaderCircle
@@ -1849,25 +1934,20 @@ Structure the article with useful sections, context and practical information.`}
                 <Eye size={15} />
               )}
 
-              Publish
+              {saving ? "Publishing..." : "Publish"}
             </button>
 
 
             <div className="control-schedule">
 
               <div className="control-schedule__label">
-                <CalendarClock
-                  size={14}
-                />
-
+                <CalendarClock size={14} />
                 Schedule
               </div>
 
               <input
                 type="datetime-local"
-                value={
-                  form.scheduledFor
-                }
+                value={form.scheduledFor}
                 onChange={(event) =>
                   updateField(
                     "scheduledFor",
@@ -1878,13 +1958,8 @@ Structure the article with useful sections, context and practical information.`}
 
               <button
                 type="button"
-                onClick={
-                  handleSchedule
-                }
-                disabled={
-                  saving ||
-                  uploadingImage
-                }
+                onClick={handleSchedule}
+                disabled={saving || uploadingImage}
               >
                 Schedule article
               </button>
@@ -1895,16 +1970,10 @@ Structure the article with useful sections, context and practical information.`}
             <button
               type="button"
               className="control-save"
-              onClick={() =>
-                handleSave("DRAFT")
-              }
-              disabled={
-                saving ||
-                uploadingImage
-              }
+              onClick={() => handleSave("DRAFT")}
+              disabled={saving || uploadingImage}
             >
               <Save size={14} />
-
               Save draft
             </button>
 
@@ -1918,13 +1987,8 @@ Structure the article with useful sections, context and practical information.`}
             <div className="control-card__header">
 
               <div>
-                <span>
-                  Placement
-                </span>
-
-                <h2>
-                  Journal settings
-                </h2>
+                <span>Placement</span>
+                <h2>Journal settings</h2>
               </div>
 
             </div>
@@ -1933,12 +1997,8 @@ Structure the article with useful sections, context and practical information.`}
             <button
               type="button"
               className="control-toggle"
-              onClick={
-                handleFeatureToggle
-              }
-              disabled={
-                saving
-              }
+              onClick={handleFeatureToggle}
+              disabled={saving}
             >
 
               <span className="control-toggle__copy">
@@ -1964,49 +2024,9 @@ Structure the article with useful sections, context and practical information.`}
 
 
               <span
-                className={`control-switch ${form.featured
-                    ? "is-on"
-                    : ""
-                  }`}
-              >
-                <i />
-              </span>
-
-            </button>
-
-
-            <div className="control-divider" />
-
-
-            <button
-              type="button"
-              className="control-toggle"
-              onClick={() =>
-                updateField(
-                  "commentsEnabled",
-                  !form.commentsEnabled,
-                )
-              }
-            >
-
-              <span className="control-toggle__copy">
-
-                <strong>
-                  Comments
-                </strong>
-
-                <small>
-                  Allow readers to comment.
-                </small>
-
-              </span>
-
-
-              <span
-                className={`control-switch ${form.commentsEnabled
-                    ? "is-on"
-                    : ""
-                  }`}
+                className={`control-switch ${
+                  form.featured ? "is-on" : ""
+                }`}
               >
                 <i />
               </span>
@@ -2016,20 +2036,15 @@ Structure the article with useful sections, context and practical information.`}
           </section>
 
 
-          {/* QUICK SUMMARY */}
+          {/* OVERVIEW */}
 
           <section className="control-card">
 
             <div className="control-card__header">
 
               <div>
-                <span>
-                  Overview
-                </span>
-
-                <h2>
-                  Article details
-                </h2>
+                <span>Overview</span>
+                <h2>Article details</h2>
               </div>
 
             </div>
@@ -2038,9 +2053,7 @@ Structure the article with useful sections, context and practical information.`}
             <div className="control-details">
 
               <div>
-                <span>
-                  Category
-                </span>
+                <span>Category</span>
 
                 <strong>
                   {form.category}
@@ -2049,9 +2062,7 @@ Structure the article with useful sections, context and practical information.`}
 
 
               <div>
-                <span>
-                  Reading time
-                </span>
+                <span>Reading time</span>
 
                 <strong>
                   {form.readingTime} min
@@ -2060,9 +2071,7 @@ Structure the article with useful sections, context and practical information.`}
 
 
               <div>
-                <span>
-                  Tags
-                </span>
+                <span>Tags</span>
 
                 <strong>
                   {form.tags.length}
@@ -2071,9 +2080,7 @@ Structure the article with useful sections, context and practical information.`}
 
 
               <div>
-                <span>
-                  Cover
-                </span>
+                <span>Cover</span>
 
                 <strong>
                   {form.coverImage.url
@@ -2091,9 +2098,7 @@ Structure the article with useful sections, context and practical information.`}
       </div>
 
 
-      {/* =================================================
-                FOOTER
-            ================================================= */}
+      {/* FOOTER */}
 
       <footer className="admin-blog-editor__footer">
 
@@ -2102,7 +2107,6 @@ Structure the article with useful sections, context and practical information.`}
           className="admin-blog-editor__button admin-blog-editor__button--ghost"
         >
           <ArrowLeft size={15} />
-
           Back to journal
         </Link>
 
@@ -2112,16 +2116,10 @@ Structure the article with useful sections, context and practical information.`}
           <button
             type="button"
             className="admin-blog-editor__button admin-blog-editor__button--ghost"
-            onClick={() =>
-              handleSave("DRAFT")
-            }
-            disabled={
-              saving ||
-              uploadingImage
-            }
+            onClick={() => handleSave("DRAFT")}
+            disabled={saving || uploadingImage}
           >
             <Save size={15} />
-
             Save draft
           </button>
 
@@ -2129,17 +2127,19 @@ Structure the article with useful sections, context and practical information.`}
           <button
             type="button"
             className="admin-blog-editor__button admin-blog-editor__button--primary"
-            onClick={
-              handlePublish
-            }
-            disabled={
-              saving ||
-              uploadingImage
-            }
+            onClick={handlePublish}
+            disabled={saving || uploadingImage}
           >
-            <Eye size={15} />
+            {saving ? (
+              <LoaderCircle
+                size={15}
+                className="is-spinning"
+              />
+            ) : (
+              <Eye size={15} />
+            )}
 
-            Publish article
+            {saving ? "Publishing..." : "Publish article"}
           </button>
 
         </div>
