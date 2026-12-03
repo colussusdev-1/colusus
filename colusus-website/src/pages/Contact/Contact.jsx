@@ -151,7 +151,11 @@ const Contact = () => {
     return (
 
         <main className="contact-page">
-            <div className="contact-nav-spacer" aria-hidden="true" />
+
+            <div
+                className="contact-nav-spacer"
+                aria-hidden="true"
+            />
 
 
             {/* ==================================================
@@ -163,9 +167,6 @@ const Contact = () => {
                 <div className="contact-shell">
 
                     <div className="contact-hero__content">
-
-
-
 
                         <h1>
 
@@ -239,31 +240,65 @@ const Contact = () => {
                 </div>
 
             </section>
+
+
             {/* ==================================================
                 HERO TRUST FEATURES
             ================================================== */}
 
             <section className="contact-trust">
+
                 <div className="contact-shell contact-trust__grid">
+
                     <div className="contact-trust__item">
-                        <span className="contact-trust__icon"><HiOutlinePaperAirplane /></span>
-                        <div><strong>Expert Guidance</strong><small>Get advice from migration professionals.</small></div>
+
+                        <span className="contact-trust__icon">
+                            <HiOutlinePaperAirplane />
+                        </span>
+
+                        <div>
+                            <strong>Expert Guidance</strong>
+                            <small>Get advice from migration professionals.</small>
+                        </div>
+
                     </div>
+
+
                     <div className="contact-trust__item">
-                        <span className="contact-trust__icon"><HiOutlineCheckCircle /></span>
-                        <div><strong>Trusted Support</strong><small>Accurate, reliable and up-to-date information.</small></div>
+
+                        <span className="contact-trust__icon">
+                            <HiOutlineCheckCircle />
+                        </span>
+
+                        <div>
+                            <strong>Trusted Support</strong>
+                            <small>Accurate, reliable and up-to-date information.</small>
+                        </div>
+
                     </div>
+
+
                     <div className="contact-trust__item">
-                        <span className="contact-trust__icon"><HiOutlineGlobeAlt /></span>
-                        <div><strong>Global Opportunities</strong><small>Pathways to destinations worldwide.</small></div>
+
+                        <span className="contact-trust__icon">
+                            <HiOutlineGlobeAlt />
+                        </span>
+
+                        <div>
+                            <strong>Global Opportunities</strong>
+                            <small>Pathways to destinations worldwide.</small>
+                        </div>
+
                     </div>
+
                 </div>
+
             </section>
+
 
             {/* ==================================================
                 CONTACT WORKSPACE
             ================================================== */}
-
 
             <section className="contact-workspace">
 
@@ -308,9 +343,7 @@ const Contact = () => {
                                 onSubmit={handleSubmit}
                             >
 
-
                                 <div className="contact-form__row">
-
 
                                     <label className="contact-field">
 
@@ -363,7 +396,6 @@ const Contact = () => {
 
 
                                 <div className="contact-form__row">
-
 
                                     <label className="contact-field">
 
@@ -440,9 +472,15 @@ const Contact = () => {
 
 
                                 <label className="contact-field contact-field--full">
-                                    <span>Subject <b aria-hidden="true">*</b></span>
+
+                                    <span>
+                                        Subject <b aria-hidden="true">*</b>
+                                    </span>
+
                                     <div className="contact-field__input">
+
                                         <HiOutlineMail />
+
                                         <input
                                             type="text"
                                             name="subject"
@@ -452,11 +490,17 @@ const Contact = () => {
                                             maxLength={120}
                                             required
                                         />
+
                                     </div>
+
                                 </label>
 
+
                                 <label className="contact-field contact-field--full">
-                                    <span>Your Message <b aria-hidden="true">*</b></span>
+
+                                    <span>
+                                        Your Message <b aria-hidden="true">*</b>
+                                    </span>
 
                                     <div className="contact-field__textarea">
 
@@ -471,8 +515,13 @@ const Contact = () => {
                                             maxLength={500}
                                             required
                                         />
+
                                     </div>
-                                    <small className="contact-message-count">{formData.message.length}/500</small>
+
+                                    <small className="contact-message-count">
+                                        {formData.message.length}/500
+                                    </small>
+
                                 </label>
 
 
@@ -534,7 +583,6 @@ const Contact = () => {
                         ================================================== */}
 
                         <aside className="contact-details">
-
 
                             <div className="contact-details__heading">
 
@@ -617,24 +665,26 @@ const Contact = () => {
 
                                     <div className="contact-method__details">
 
-                                        <small>CONTACT OUR TEAM</small>
+                                        <small>
+                                            CONTACT OUR TEAM
+                                        </small>
 
                                         <a href="tel:+2347035209306">
-                                            <strong>Rose</strong>
-                                            <span>+234 703 520 9306</span>
+                                            <strong>+234 703 520 9306</strong>
                                         </a>
 
                                         <a href="tel:+2349026953513">
-                                            <strong>Tony <em>(Migration Director)</em></strong>
-                                            <span>+234 902 695 3513</span>
+                                            <strong>+234 902 695 3513</strong>
                                         </a>
 
                                         <a href="tel:+2349169830624">
-                                            <strong>Blessing</strong>
-                                            <span>+234 916 983 0624</span>
+                                            <strong>+234 916 983 0624</strong>
                                         </a>
+
                                     </div>
+
                                 </div>
+
 
                                 {/* UK OFFICE */}
 
@@ -642,14 +692,23 @@ const Contact = () => {
                                     href="tel:+447455674027"
                                     className="contact-method"
                                 >
+
                                     <span className="contact-method__icon">
                                         <HiOutlinePhone />
                                     </span>
 
                                     <div>
-                                        <small>UK OFFICE</small>
-                                        <strong>+44 7455 674027</strong>
+
+                                        <small>
+                                            UK OFFICE
+                                        </small>
+
+                                        <strong>
+                                            +44 7455 674027
+                                        </strong>
+
                                     </div>
+
                                 </a>
 
 
@@ -746,7 +805,6 @@ const Contact = () => {
 
                     <div className="contact-trust-cta__inner">
 
-
                         <div className="contact-trust-cta__badge">
 
                             <HiOutlineCheckCircle />
@@ -786,13 +844,11 @@ const Contact = () => {
 
                         </Link>
 
-
                     </div>
 
                 </div>
 
             </section>
-
 
         </main>
 

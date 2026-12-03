@@ -28,7 +28,6 @@ import {
     BriefcaseBusiness,
     PanelRightClose,
     PanelRightOpen,
-    Archive,
     LockKeyhole,
     CircleAlert,
 } from "lucide-react";
@@ -700,8 +699,7 @@ const AdminChat = () => {
             const matchesFilter =
                 filter === "ALL" ||
                 (filter === "OPEN" && status === "OPEN") ||
-                (filter === "CLOSED" && status === "CLOSED") ||
-                (filter === "ARCHIVED" && status === "ARCHIVED");
+                (filter === "CLOSED" && status === "CLOSED");
 
             return matchesSearch && matchesFilter;
         });
@@ -1583,35 +1581,6 @@ const AdminChat = () => {
 
     };
 
-    const archiveConversation = async () => {
-        if (!activeChatId || !activeChat) return;
-
-
-        try {
-            const response = await apiRequest(
-                `/chat/${encodeURIComponent(activeChatId)}/status`,
-                {
-                    method: "PATCH",
-                    body: JSON.stringify({ status: "ARCHIVED" }),
-                },
-            );
-
-            setChats((previous) =>
-                previous.map((chat) =>
-                    getId(chat) === activeChatId
-                        ? { ...chat, ...(response?.data || {}), status: "ARCHIVED" }
-                        : chat,
-                ),
-            );
-
-            setNotice("Conversation archived.");
-        } catch (requestError) {
-            setError(requestError.message || "Unable to archive conversation.");
-        }
-
-
-    };
-
     const handleApplicationOpen = (application) => {
         setSelectedApplication(application);
     };
@@ -1762,7 +1731,7 @@ const AdminChat = () => {
                 </label>
 
                 <div className="ac-filter-tabs">
-                    {["ALL", "OPEN", "CLOSED", "ARCHIVED"].map((item) => (
+                    {["ALL", "OPEN", "CLOSED"].map((item) => (
                         <button
                             type="button"
                             key={item}
@@ -1935,15 +1904,6 @@ const AdminChat = () => {
                                     )}
                                 </button>
 
-                                <button
-                                    type="button"
-                                    className="ac-icon-button"
-                                    title="Archive conversation"
-                                    aria-label="Archive conversation"
-                                    onClick={archiveConversation}
-                                >
-                                    <Archive size={18} />
-                                </button>
                             </div>
                         </div>
 
