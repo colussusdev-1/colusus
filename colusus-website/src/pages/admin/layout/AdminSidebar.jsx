@@ -1,3 +1,4 @@
+
 import React from "react";
 
 import { NavLink, useLocation } from "react-router-dom";
@@ -9,8 +10,6 @@ import {
     HiOutlineFolderOpen,
     HiOutlineBell,
     HiOutlineUserGroup,
-    HiOutlineClock,
-    HiOutlineUserCircle,
     HiOutlineLogout,
     HiOutlineBriefcase,
     HiOutlineViewBoards,
@@ -20,6 +19,7 @@ import {
     HiOutlineClipboardCheck,
     HiOutlineChatAlt2,
     HiOutlineInbox,
+    HiOutlineCog,
 } from "react-icons/hi";
 
 import authService from "../../../services/authService";
@@ -63,28 +63,21 @@ const adminNavigation = [
         path: "/admin/documents",
         icon: HiOutlineFolderOpen,
     },
-
-    // CLIENT COMMUNICATION
     {
         label: "Support Chat",
         path: "/admin/chat",
         icon: HiOutlineChatAlt2,
     },
-
-    // WEBSITE FORMS
     {
         label: "Forms",
         path: "/admin/forms",
         icon: HiOutlineCollection,
     },
-
-    // SERVICE ENQUIRIES
     {
         label: "Service Enquiries",
         path: "/admin/service-enquiries",
         icon: HiOutlineInbox,
     },
-
     {
         label: "Blog",
         path: "/admin/blog",
@@ -105,7 +98,11 @@ const adminNavigation = [
         path: "/admin/staff-management",
         icon: HiOutlineUserGroup,
     },
-   
+    {
+        label: "Settings",
+        path: "/admin/settings",
+        icon: HiOutlineCog,
+    },
 ];
 
 /* ==========================================================================
@@ -217,24 +214,6 @@ const AdminSidebar = () => {
         : adminNavigation;
 
     /* ----------------------------------------------------------------------
-       USER DISPLAY
-    ---------------------------------------------------------------------- */
-
-    const displayName =
-        user?.name || (isStaff ? "Staff" : "Admin");
-
-    const displayRole = isStaff
-        ? "Staff Member"
-        : "Administrator";
-
-    const avatar = displayName
-        .split(" ")
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part.charAt(0).toUpperCase())
-        .join("");
-
-    /* ----------------------------------------------------------------------
        LOGOUT
     ---------------------------------------------------------------------- */
 
@@ -249,9 +228,11 @@ const AdminSidebar = () => {
 
     return (
         <aside className="admin-sidebar">
+
             {/* SIDEBAR TOP */}
 
             <div className="admin-sidebar-top">
+
                 {/* BRAND */}
 
                 <div className="admin-brand">
@@ -273,6 +254,7 @@ const AdminSidebar = () => {
                 {/* NAVIGATION */}
 
                 <nav className="admin-navigation">
+
                     {isStaff && (
                         <div className="admin-navigation-section">
                             <span>Workspace</span>
@@ -350,13 +332,13 @@ const AdminSidebar = () => {
                             </NavLink>
                         );
                     })}
+
                 </nav>
             </div>
 
             {/* SIDEBAR BOTTOM */}
 
             <div className="admin-sidebar-bottom">
-               
 
                 {/* LOGOUT */}
 
@@ -369,7 +351,9 @@ const AdminSidebar = () => {
 
                     <span>Logout</span>
                 </button>
+
             </div>
+
         </aside>
     );
 };

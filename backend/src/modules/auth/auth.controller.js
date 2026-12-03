@@ -5,8 +5,6 @@ import generateToken from "./auth.utils.js";
 |--------------------------------------------------------------------------
 | REGISTER
 |--------------------------------------------------------------------------
-| POST /api/v1/auth/register
-|--------------------------------------------------------------------------
 */
 
 export const register = async (req, res, next) => {
@@ -34,8 +32,6 @@ export const register = async (req, res, next) => {
 /*
 |--------------------------------------------------------------------------
 | LOGIN
-|--------------------------------------------------------------------------
-| POST /api/v1/auth/login
 |--------------------------------------------------------------------------
 */
 
@@ -67,8 +63,6 @@ export const login = async (req, res, next) => {
 |--------------------------------------------------------------------------
 | CHECK EMAIL
 |--------------------------------------------------------------------------
-| POST /api/v1/auth/check-email
-|--------------------------------------------------------------------------
 */
 
 export const checkEmail = async (req, res, next) => {
@@ -86,6 +80,34 @@ export const checkEmail = async (req, res, next) => {
 
 /*
 |--------------------------------------------------------------------------
+| CHANGE PASSWORD
+|--------------------------------------------------------------------------
+| PATCH /api/v1/auth/change-password
+|--------------------------------------------------------------------------
+*/
+
+export const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    await authService.changePassword(
+      req.user.id,
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Your password has been updated successfully.",
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/*
+|--------------------------------------------------------------------------
 | DEFAULT EXPORT
 |--------------------------------------------------------------------------
 */
@@ -94,6 +116,7 @@ const authController = {
   register,
   login,
   checkEmail,
+  changePassword,
 };
 
 export default authController;

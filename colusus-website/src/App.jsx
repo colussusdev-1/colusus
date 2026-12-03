@@ -221,7 +221,7 @@ import AdminAssessment from "./pages/admin/Assessment/AdminAssessment";
 import AdminChat from "./pages/admin/chat/AdminChat";
 import ClientChat
     from "./pages/Client/ClientChat";
-
+import AdminSettings from "./pages/admin/settings/AdminSettings";
 import AdminServiceEnquiries from "./pages/admin/service-enquiries/AdminServiceEnquiries";
 /**
  * Display the WhatsApp floating button on public website pages.
@@ -609,6 +609,7 @@ function App() {
                             element={<AdminOverview />}
                         />
 
+                        <Route path="settings" element={<AdminSettings />} />
                         <Route
                             path="/admin/service-enquiries"
                             element={<AdminServiceEnquiries />}
