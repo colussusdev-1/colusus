@@ -6,7 +6,6 @@ import {
     HiChevronRight,
     HiOutlineCalendar,
     HiOutlineDocumentText,
-    HiOutlineExternalLink,
     HiOutlineMail,
     HiOutlinePhone,
     HiOutlineUser,
@@ -29,9 +28,7 @@ const formatDate = (value) => {
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) {
-        return "—";
-    }
+    if (Number.isNaN(date.getTime())) return "—";
 
     return date.toLocaleString("en-NG", {
         day: "numeric",
@@ -47,9 +44,7 @@ const formatShortDate = (value) => {
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) {
-        return "—";
-    }
+    if (Number.isNaN(date.getTime())) return "—";
 
     return date.toLocaleDateString("en-NG", {
         day: "numeric",
@@ -65,7 +60,7 @@ const formatFieldLabel = (key) => {
         .replace(/\s+/g, " ")
         .trim()
         .replace(/\b\w/g, (character) =>
-            character.toUpperCase(),
+            character.toUpperCase()
         );
 };
 
@@ -84,12 +79,21 @@ const formatFieldValue = (value) => {
 
     if (Array.isArray(value)) {
         return value.length
-            ? value.join(", ")
+            ? value.map(formatFieldValue).join(", ")
             : "—";
     }
 
     if (typeof value === "object") {
-        return JSON.stringify(value);
+        return Object.entries(value)
+            .filter(([, item]) =>
+                item !== null &&
+                item !== undefined &&
+                item !== ""
+            )
+            .map(([key, item]) => {
+                return `${formatFieldLabel(key)}: ${formatFieldValue(item)}`;
+            })
+            .join("\n") || "—";
     }
 
     return String(value);
@@ -97,38 +101,36 @@ const formatFieldValue = (value) => {
 
 const statusClass = (status) => {
     return `submission-status submission-status-${String(
-        status || "NEW",
+        status || "NEW"
     ).toLowerCase()}`;
 };
 
 const getStaffName = (staffMember) => {
-    if (!staffMember) {
-        return "Unassigned";
-    }
+    if (!staffMember) return "Unassigned";
 
-    const fullName =
-        `${staffMember.firstName || ""} ${staffMember.lastName || ""}`.trim();
+    const fullName = [
+        staffMember.firstName,
+        staffMember.lastName,
+    ]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
 
     return (
         fullName ||
+        staffMember.name ||
         staffMember.email ||
         "Staff member"
     );
 };
 
 const getInitials = (name) => {
-    if (!name || name === "—") {
-        return "—";
-    }
+    if (!name || name === "—") return "—";
 
     const parts = String(name)
         .trim()
         .split(/\s+/)
         .filter(Boolean);
-
-    if (!parts.length) {
-        return "—";
-    }
 
     return parts
         .slice(0, 2)
@@ -136,48 +138,42 @@ const getInitials = (name) => {
         .join("");
 };
 
+const extractStaffList = (response) => {
+    const data = response?.data || {};
+
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data.data)) return data.data;
+    if (Array.isArray(data.staff)) return data.staff;
+    if (Array.isArray(data.users)) return data.users;
+    if (Array.isArray(data.data?.staff)) return data.data.staff;
+    if (Array.isArray(data.data?.users)) return data.data.users;
+
+    return [];
+};
+
 function AdminFormSubmissionDetails() {
     const { formKey, submissionId } = useParams();
     const navigate = useNavigate();
 
-    const [submission, setSubmission] =
-        useState(null);
+    const [submission, setSubmission] = useState(null);
+    const [staff, setStaff] = useState([]);
 
-    const [staff, setStaff] =
-        useState([]);
+    const [loading, setLoading] = useState(true);
+    const [staffLoading, setStaffLoading] = useState(true);
 
-    const [loading, setLoading] =
-        useState(true);
+    const [error, setError] = useState("");
+    const [staffError, setStaffError] = useState("");
 
-    const [staffLoading, setStaffLoading] =
-        useState(true);
+    const [selectedStatus, setSelectedStatus] = useState("NEW");
+    const [selectedStaff, setSelectedStaff] = useState("");
 
-    const [error, setError] =
-        useState("");
+    const [note, setNote] = useState("");
 
-    const [staffError, setStaffError] =
-        useState("");
+    const [savingWorkflow, setSavingWorkflow] = useState(false);
+    const [addingNote, setAddingNote] = useState(false);
 
-    const [selectedStatus, setSelectedStatus] =
-        useState("NEW");
-
-    const [selectedStaff, setSelectedStaff] =
-        useState("");
-
-    const [note, setNote] =
-        useState("");
-
-    const [savingWorkflow, setSavingWorkflow] =
-        useState(false);
-
-    const [addingNote, setAddingNote] =
-        useState(false);
-
-    const [workflowMessage, setWorkflowMessage] =
-        useState("");
-
-    const [noteMessage, setNoteMessage] =
-        useState("");
+    const [workflowMessage, setWorkflowMessage] = useState("");
+    const [noteMessage, setNoteMessage] = useState("");
 
     const loadSubmission = async () => {
         try {
@@ -185,33 +181,28 @@ function AdminFormSubmissionDetails() {
             setError("");
 
             const response = await api.get(
-                `/form-submissions/${submissionId}`,
+                `/form-submissions/${submissionId}`
             );
 
-            const responseData =
-                response?.data || {};
+            const responseData = response?.data || {};
 
             const data =
                 responseData.data ||
                 responseData.submission ||
                 null;
 
-            setSubmission(data);
-
-            if (data) {
-                setSelectedStatus(
-                    data.status || "NEW",
-                );
-
-                setSelectedStaff(
-                    data.assignedTo?._id || "",
-                );
+            if (!data) {
+                setSubmission(null);
+                return;
             }
+
+            setSubmission(data);
+            setSelectedStatus(data.status || "NEW");
+            setSelectedStaff(data.assignedTo?._id || "");
         } catch (requestError) {
             setError(
-                requestError?.response?.data
-                    ?.message ||
-                "Unable to load this submission.",
+                requestError?.response?.data?.message ||
+                "Unable to load this submission."
             );
         } finally {
             setLoading(false);
@@ -223,37 +214,14 @@ function AdminFormSubmissionDetails() {
             setStaffLoading(true);
             setStaffError("");
 
-            const response =
-                await api.get("/admin/staff");
+            const response = await api.get("/admin/staff");
 
-            const responseData =
-                response?.data || {};
-
-            const staffData =
-                Array.isArray(responseData)
-                    ? responseData
-                    : Array.isArray(responseData.data)
-                        ? responseData.data
-                        : Array.isArray(responseData.staff)
-                            ? responseData.staff
-                            : Array.isArray(responseData.users)
-                                ? responseData.users
-                                : Array.isArray(
-                                    responseData.data?.staff,
-                                )
-                                    ? responseData.data.staff
-                                    : Array.isArray(
-                                        responseData.data?.users,
-                                    )
-                                        ? responseData.data.users
-                                        : [];
-
-            setStaff(staffData);
+            setStaff(extractStaffList(response));
         } catch (requestError) {
+            setStaff([]);
             setStaffError(
-                requestError?.response?.data
-                    ?.message ||
-                "Unable to load staff members.",
+                requestError?.response?.data?.message ||
+                "Staff assignment is currently unavailable."
             );
         } finally {
             setStaffLoading(false);
@@ -261,22 +229,16 @@ function AdminFormSubmissionDetails() {
     };
 
     useEffect(() => {
-        if (!submissionId) {
-            return;
-        }
+        if (!submissionId) return;
 
         loadSubmission();
         loadStaff();
     }, [submissionId]);
 
     const submissionFields = useMemo(() => {
-        if (!submission?.submissionData) {
-            return [];
-        }
+        if (!submission?.submissionData) return [];
 
-        return Object.entries(
-            submission.submissionData,
-        );
+        return Object.entries(submission.submissionData);
     }, [submission]);
 
     const applicantName =
@@ -309,15 +271,11 @@ function AdminFormSubmissionDetails() {
         submission?.submissionData?.mobile ||
         "";
 
-    const documents = Array.isArray(
-        submission?.documents,
-    )
+    const documents = Array.isArray(submission?.documents)
         ? submission.documents
         : [];
 
-    const internalNotes = Array.isArray(
-        submission?.internalNotes,
-    )
+    const internalNotes = Array.isArray(submission?.internalNotes)
         ? submission.internalNotes
         : [];
 
@@ -326,25 +284,28 @@ function AdminFormSubmissionDetails() {
             setSavingWorkflow(true);
             setWorkflowMessage("");
 
+            const updatePayload = {
+                status: selectedStatus,
+            };
+
+            // Do not attempt an assignment update if the staff
+            // directory could not be loaded.
+            if (!staffError) {
+                updatePayload.assignedTo = selectedStaff || null;
+            }
+
             await api.patch(
                 `/form-submissions/${submissionId}`,
-                {
-                    status: selectedStatus,
-                    assignedTo:
-                        selectedStaff || null,
-                },
+                updatePayload
             );
 
-            setWorkflowMessage(
-                "Workflow saved.",
-            );
+            setWorkflowMessage("Workflow saved successfully.");
 
             await loadSubmission();
         } catch (requestError) {
             setWorkflowMessage(
-                requestError?.response?.data
-                    ?.message ||
-                "Unable to update the workflow.",
+                requestError?.response?.data?.message ||
+                "Unable to update the workflow."
             );
         } finally {
             setSavingWorkflow(false);
@@ -355,9 +316,7 @@ function AdminFormSubmissionDetails() {
         const trimmedNote = note.trim();
 
         if (!trimmedNote) {
-            setNoteMessage(
-                "Enter a note before adding it.",
-            );
+            setNoteMessage("Enter a note before adding it.");
             return;
         }
 
@@ -369,19 +328,17 @@ function AdminFormSubmissionDetails() {
                 `/form-submissions/${submissionId}`,
                 {
                     note: trimmedNote,
-                },
+                }
             );
 
             setNote("");
-
-            setNoteMessage("Note added.");
+            setNoteMessage("Note added successfully.");
 
             await loadSubmission();
         } catch (requestError) {
             setNoteMessage(
-                requestError?.response?.data
-                    ?.message ||
-                "Unable to add the note.",
+                requestError?.response?.data?.message ||
+                "Unable to add the note."
             );
         } finally {
             setAddingNote(false);
@@ -394,6 +351,7 @@ function AdminFormSubmissionDetails() {
                 <div className="submission-details-loading">
                     <div className="submission-loading-line submission-loading-title" />
                     <div className="submission-loading-line" />
+
                     <div className="submission-loading-grid">
                         <div />
                         <div />
@@ -413,9 +371,7 @@ function AdminFormSubmissionDetails() {
                         <HiOutlineDocumentText />
                     </div>
 
-                    <h2>
-                        Submission unavailable
-                    </h2>
+                    <h2>Submission unavailable</h2>
 
                     <p>
                         {error ||
@@ -424,9 +380,7 @@ function AdminFormSubmissionDetails() {
 
                     <button
                         type="button"
-                        onClick={() =>
-                            navigate(-1)
-                        }
+                        onClick={() => navigate(-1)}
                         className="submission-details-back-button"
                     >
                         <HiArrowLeft />
@@ -439,6 +393,7 @@ function AdminFormSubmissionDetails() {
 
     return (
         <div className="admin-form-submission-details">
+
             {/* HEADER */}
 
             <header className="submission-page-header">
@@ -446,25 +401,20 @@ function AdminFormSubmissionDetails() {
                     <button
                         type="button"
                         className="submission-back-button"
-                        onClick={() =>
-                            navigate(-1)
-                        }
+                        onClick={() => navigate(-1)}
                         aria-label="Back to submissions"
                     >
                         <HiArrowLeft />
                     </button>
 
                     <div className="submission-applicant-avatar">
-                        {getInitials(
-                            applicantName,
-                        )}
+                        {getInitials(applicantName)}
                     </div>
 
                     <div className="submission-header-copy">
                         <div className="submission-header-topline">
                             <span>
-                                {submission.formName ||
-                                    "Form submission"}
+                                {submission.formName || "Form submission"}
                             </span>
 
                             <span className="submission-header-dot">
@@ -472,9 +422,7 @@ function AdminFormSubmissionDetails() {
                             </span>
 
                             <span>
-                                {formatShortDate(
-                                    submission.createdAt,
-                                )}
+                                {formatShortDate(submission.createdAt)}
                             </span>
                         </div>
 
@@ -482,18 +430,14 @@ function AdminFormSubmissionDetails() {
 
                         <div className="submission-header-contact">
                             {applicantEmail && (
-                                <a
-                                    href={`mailto:${applicantEmail}`}
-                                >
+                                <a href={`mailto:${applicantEmail}`}>
                                     <HiOutlineMail />
                                     {applicantEmail}
                                 </a>
                             )}
 
                             {applicantPhone && (
-                                <a
-                                    href={`tel:${applicantPhone}`}
-                                >
+                                <a href={`tel:${applicantPhone}`}>
                                     <HiOutlinePhone />
                                     {applicantPhone}
                                 </a>
@@ -503,19 +447,12 @@ function AdminFormSubmissionDetails() {
                 </div>
 
                 <div className="submission-header-side">
-                    <span
-                        className={statusClass(
-                            submission.status,
-                        )}
-                    >
-                        {submission.status ||
-                            "NEW"}
+                    <span className={statusClass(submission.status)}>
+                        {submission.status || "NEW"}
                     </span>
 
                     <span className="submission-reference">
-                        #{String(
-                            submission._id || "",
-                        ).slice(-8)}
+                        #{String(submission._id || "").slice(-8)}
                     </span>
                 </div>
             </header>
@@ -525,41 +462,28 @@ function AdminFormSubmissionDetails() {
             <div className="submission-meta-strip">
                 <div className="submission-meta-item">
                     <span>Form</span>
-                    <strong>
-                        {submission.formName ||
-                            "—"}
-                    </strong>
+                    <strong>{submission.formName || "—"}</strong>
                 </div>
 
                 <div className="submission-meta-item">
                     <span>Source</span>
-                    <strong>
-                        {submission.source ||
-                            "—"}
-                    </strong>
+                    <strong>{submission.source || "—"}</strong>
                 </div>
 
                 <div className="submission-meta-item">
                     <span>Submitted</span>
-                    <strong>
-                        {formatDate(
-                            submission.createdAt,
-                        )}
-                    </strong>
+                    <strong>{formatDate(submission.createdAt)}</strong>
                 </div>
 
                 <div className="submission-meta-item">
                     <span>Documents</span>
-                    <strong>
-                        {documents.length}
-                    </strong>
+                    <strong>{documents.length}</strong>
                 </div>
             </div>
 
-            {/* TOP WORKSPACE */}
+            {/* APPLICANT AND WORKFLOW */}
 
             <div className="submission-workspace">
-                {/* APPLICANT */}
 
                 <section className="submission-section submission-applicant-section">
                     <div className="submission-section-heading">
@@ -580,9 +504,7 @@ function AdminFormSubmissionDetails() {
 
                             <div>
                                 <span>Name</span>
-                                <strong>
-                                    {applicantName}
-                                </strong>
+                                <strong>{applicantName}</strong>
                             </div>
                         </div>
 
@@ -595,17 +517,11 @@ function AdminFormSubmissionDetails() {
                                 <span>Email</span>
 
                                 {applicantEmail ? (
-                                    <a
-                                        href={`mailto:${applicantEmail}`}
-                                    >
-                                        {
-                                            applicantEmail
-                                        }
+                                    <a href={`mailto:${applicantEmail}`}>
+                                        {applicantEmail}
                                     </a>
                                 ) : (
-                                    <strong>
-                                        —
-                                    </strong>
+                                    <strong>—</strong>
                                 )}
                             </div>
                         </div>
@@ -619,17 +535,11 @@ function AdminFormSubmissionDetails() {
                                 <span>Phone</span>
 
                                 {applicantPhone ? (
-                                    <a
-                                        href={`tel:${applicantPhone}`}
-                                    >
-                                        {
-                                            applicantPhone
-                                        }
+                                    <a href={`tel:${applicantPhone}`}>
+                                        {applicantPhone}
                                     </a>
                                 ) : (
-                                    <strong>
-                                        —
-                                    </strong>
+                                    <strong>—</strong>
                                 )}
                             </div>
                         </div>
@@ -641,11 +551,8 @@ function AdminFormSubmissionDetails() {
 
                             <div>
                                 <span>Received</span>
-
                                 <strong>
-                                    {formatShortDate(
-                                        submission.createdAt,
-                                    )}
+                                    {formatShortDate(submission.createdAt)}
                                 </strong>
                             </div>
                         </div>
@@ -667,9 +574,7 @@ function AdminFormSubmissionDetails() {
                         {workflowMessage && (
                             <span className="submission-inline-message">
                                 <HiCheck />
-                                {
-                                    workflowMessage
-                                }
+                                {workflowMessage}
                             </span>
                         )}
                     </div>
@@ -682,36 +587,16 @@ function AdminFormSubmissionDetails() {
 
                             <select
                                 id="submission-status"
-                                value={
-                                    selectedStatus
-                                }
-                                onChange={(
-                                    event,
-                                ) =>
-                                    setSelectedStatus(
-                                        event.target
-                                            .value,
-                                    )
+                                value={selectedStatus}
+                                onChange={(event) =>
+                                    setSelectedStatus(event.target.value)
                                 }
                             >
-                                {statusOptions.map(
-                                    (
-                                        status,
-                                    ) => (
-                                        <option
-                                            key={
-                                                status
-                                            }
-                                            value={
-                                                status
-                                            }
-                                        >
-                                            {
-                                                status
-                                            }
-                                        </option>
-                                    ),
-                                )}
+                                {statusOptions.map((status) => (
+                                    <option key={status} value={status}>
+                                        {status}
+                                    </option>
+                                ))}
                             </select>
                         </div>
 
@@ -722,50 +607,35 @@ function AdminFormSubmissionDetails() {
 
                             <select
                                 id="submission-staff"
-                                value={
-                                    selectedStaff
+                                value={selectedStaff}
+                                onChange={(event) =>
+                                    setSelectedStaff(event.target.value)
                                 }
-                                onChange={(
-                                    event,
-                                ) =>
-                                    setSelectedStaff(
-                                        event.target
-                                            .value,
-                                    )
-                                }
-                                disabled={
-                                    staffLoading
-                                }
+                                disabled={staffLoading || Boolean(staffError)}
                             >
                                 <option value="">
                                     Unassigned
                                 </option>
 
-                                {staff.map(
-                                    (
-                                        member,
-                                    ) => (
-                                        <option
-                                            key={
-                                                member._id
-                                            }
-                                            value={
-                                                member._id
-                                            }
-                                        >
-                                            {getStaffName(
-                                                member,
-                                            )}
-                                        </option>
-                                    ),
-                                )}
+                                {staff.map((member) => (
+                                    <option
+                                        key={member._id}
+                                        value={member._id}
+                                    >
+                                        {getStaffName(member)}
+                                    </option>
+                                ))}
                             </select>
+
+                            {staffLoading && (
+                                <small className="submission-control-hint">
+                                    Loading staff members...
+                                </small>
+                            )}
 
                             {staffError && (
                                 <small className="submission-control-error">
-                                    {
-                                        staffError
-                                    }
+                                    Staff assignment is unavailable for your account.
                                 </small>
                             )}
                         </div>
@@ -773,16 +643,10 @@ function AdminFormSubmissionDetails() {
                         <button
                             type="button"
                             className="submission-primary-button"
-                            onClick={
-                                handleWorkflowSave
-                            }
-                            disabled={
-                                savingWorkflow
-                            }
+                            onClick={handleWorkflowSave}
+                            disabled={savingWorkflow}
                         >
-                            {savingWorkflow
-                                ? "Saving..."
-                                : "Save changes"}
+                            {savingWorkflow ? "Saving..." : "Save changes"}
                         </button>
                     </div>
                 </section>
@@ -797,55 +661,48 @@ function AdminFormSubmissionDetails() {
                             FORM DATA
                         </span>
 
-                        <h2>
-                            Submitted information
-                        </h2>
+                        <h2>Submitted information</h2>
                     </div>
 
                     <span className="submission-section-count">
-                        {submissionFields.length}{" "}
-                        fields
+                        {submissionFields.length} fields
                     </span>
                 </div>
 
                 {submissionFields.length ? (
                     <div className="submission-fields-grid">
-                        {submissionFields.map(
-                            ([key, value]) => (
-                                <div
-                                    className="submission-field"
-                                    key={key}
-                                >
-                                    <span>
-                                        {formatFieldLabel(
-                                            key,
-                                        )}
-                                    </span>
+                        {submissionFields.map(([key, value]) => (
+                            <div
+                                className="submission-field"
+                                key={key}
+                            >
+                                <span>{formatFieldLabel(key)}</span>
 
-                                    <strong
-                                        title={formatFieldValue(
-                                            value,
-                                        )}
-                                    >
-                                        {formatFieldValue(
-                                            value,
-                                        )}
-                                    </strong>
-                                </div>
-                            ),
-                        )}
+                                <strong
+                                    title={formatFieldValue(value)}
+                                    className={
+                                        typeof value === "object" &&
+                                        value !== null
+                                            ? "submission-field-multiline"
+                                            : ""
+                                    }
+                                >
+                                    {formatFieldValue(value)}
+                                </strong>
+                            </div>
+                        ))}
                     </div>
                 ) : (
                     <div className="submission-empty-state">
-                        No submitted information
-                        available.
+                        No submitted information available.
                     </div>
                 )}
             </section>
 
-            {/* DOCUMENTS + NOTES */}
+            {/* DOCUMENTS AND NOTES */}
 
             <div className="submission-lower-grid">
+
                 {/* DOCUMENTS */}
 
                 <section className="submission-section submission-documents-section">
@@ -865,64 +722,59 @@ function AdminFormSubmissionDetails() {
 
                     {documents.length ? (
                         <div className="submission-documents-list">
-                            {documents.map(
-                                (document) => (
-                                    <div
-                                        className="submission-document"
-                                        key={
-                                            document._id ||
-                                            document.publicId ||
-                                            document.name
-                                        }
-                                    >
-                                        <div className="submission-document-icon">
-                                            <HiOutlineDocumentText />
-                                        </div>
-
-                                        <div className="submission-document-info">
-                                            <strong>
-                                                {document.name ||
-                                                    "Document"}
-                                            </strong>
-
-                                            <span>
-                                                {document.type ||
-                                                    "DOCUMENT"}
-                                                {document.format
-                                                    ? ` · ${String(
-                                                        document.format,
-                                                    ).toUpperCase()}`
-                                                    : ""}
-                                            </span>
-                                        </div>
-
-                                        {document._id &&
-                                            document.url ? (
-                                            <button
-                                                type="button"
-                                                className="submission-document-open"
-                                                onClick={() =>
-                                                    navigate(
-                                                        `/admin/forms/${submission.formKey}/${submission._id}/documents/${document._id}`,
-                                                    )
-                                                }
-                                            >
-                                                Open
-                                                <HiChevronRight />
-                                            </button>
-                                        ) : (
-                                            <span className="submission-document-unavailable">
-                                                Unavailable
-                                            </span>
-                                        )}
+                            {documents.map((document) => (
+                                <div
+                                    className="submission-document"
+                                    key={
+                                        document._id ||
+                                        document.publicId ||
+                                        document.name
+                                    }
+                                >
+                                    <div className="submission-document-icon">
+                                        <HiOutlineDocumentText />
                                     </div>
-                                ),
-                            )}
+
+                                    <div className="submission-document-info">
+                                        <strong>
+                                            {document.name || "Document"}
+                                        </strong>
+
+                                        <span>
+                                            {document.type || "DOCUMENT"}
+
+                                            {document.format
+                                                ? ` · ${String(
+                                                    document.format
+                                                ).toUpperCase()}`
+                                                : ""}
+                                        </span>
+                                    </div>
+
+                                    {document._id && document.url ? (
+                                        <button
+                                            type="button"
+                                            className="submission-document-open"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/admin/forms/${submission.formKey || formKey}/${submission._id}/documents/${document._id}`
+                                                )
+                                            }
+                                        >
+                                            Open
+                                            <HiChevronRight />
+                                        </button>
+                                    ) : (
+                                        <span className="submission-document-unavailable">
+                                            Unavailable
+                                        </span>
+                                    )}
+                                </div>
+                            ))}
                         </div>
                     ) : (
                         <div className="submission-empty-state">
-                            No documents were
-                            submitted.
+                            No documents were submitted.
                         </div>
                     )}
                 </section>
@@ -948,33 +800,22 @@ function AdminFormSubmissionDetails() {
                         <textarea
                             value={note}
                             onChange={(event) =>
-                                setNote(
-                                    event.target
-                                        .value,
-                                )
+                                setNote(event.target.value)
                             }
                             placeholder="Add an internal note..."
                             rows={3}
                         />
 
                         <div className="submission-note-composer-footer">
-                            <span>
-                                Internal team only
-                            </span>
+                            <span>Internal team only</span>
 
                             <button
                                 type="button"
                                 className="submission-primary-button"
-                                onClick={
-                                    handleAddNote
-                                }
-                                disabled={
-                                    addingNote
-                                }
+                                onClick={handleAddNote}
+                                disabled={addingNote}
                             >
-                                {addingNote
-                                    ? "Adding..."
-                                    : "Add note"}
+                                {addingNote ? "Adding..." : "Add note"}
                             </button>
                         </div>
 
@@ -987,61 +828,43 @@ function AdminFormSubmissionDetails() {
 
                     {internalNotes.length ? (
                         <div className="submission-notes-list">
-                            {internalNotes.map(
-                                (
-                                    currentNote,
-                                    index,
-                                ) => (
-                                    <article
-                                        className="submission-note"
-                                        key={
-                                            currentNote._id ||
-                                            `${currentNote.createdAt}-${index}`
-                                        }
-                                    >
-                                        <div className="submission-note-marker">
-                                            {getInitials(
-                                                currentNote
-                                                    .addedBy
-                                                    ? getStaffName(
-                                                        currentNote.addedBy,
-                                                    )
-                                                    : "System",
-                                            )}
+                            {internalNotes.map((currentNote, index) => (
+                                <article
+                                    className="submission-note"
+                                    key={
+                                        currentNote._id ||
+                                        `${currentNote.createdAt}-${index}`
+                                    }
+                                >
+                                    <div className="submission-note-marker">
+                                        {getInitials(
+                                            currentNote.addedBy
+                                                ? getStaffName(currentNote.addedBy)
+                                                : "System"
+                                        )}
+                                    </div>
+
+                                    <div className="submission-note-body">
+                                        <p>{currentNote.message}</p>
+
+                                        <div className="submission-note-meta">
+                                            <strong>
+                                                {currentNote.addedBy
+                                                    ? getStaffName(currentNote.addedBy)
+                                                    : "System"}
+                                            </strong>
+
+                                            <span>
+                                                {formatDate(currentNote.createdAt)}
+                                            </span>
                                         </div>
-
-                                        <div className="submission-note-body">
-                                            <p>
-                                                {
-                                                    currentNote.message
-                                                }
-                                            </p>
-
-                                            <div className="submission-note-meta">
-                                                <strong>
-                                                    {currentNote
-                                                        .addedBy
-                                                        ? getStaffName(
-                                                            currentNote.addedBy,
-                                                        )
-                                                        : "System"}
-                                                </strong>
-
-                                                <span>
-                                                    {formatDate(
-                                                        currentNote.createdAt,
-                                                    )}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </article>
-                                ),
-                            )}
+                                    </div>
+                                </article>
+                            ))}
                         </div>
                     ) : (
                         <div className="submission-empty-state submission-empty-notes">
-                            No internal notes
-                            yet.
+                            No internal notes yet.
                         </div>
                     )}
                 </section>
@@ -1051,9 +874,7 @@ function AdminFormSubmissionDetails() {
 
             <footer className="submission-details-footer">
                 <Link
-                    to={`/admin/forms/${submission.formKey ||
-                        formKey
-                        }`}
+                    to={`/admin/forms/${submission.formKey || formKey}`}
                     className="submission-details-footer-link"
                 >
                     <HiArrowLeft />

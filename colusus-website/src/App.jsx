@@ -12,6 +12,7 @@ import Footer from "./pages/Home/sections/Footer/Footer";
 
 import WhatsAppFloat from "./components/WhatsAppFloat";
 import ConsultationPaymentSuccess from "./components/ConsultationBooking/ConsultationPaymentSuccess";
+
 /* ======================================================
    PUBLIC WEBSITE PAGES
 ====================================================== */
@@ -65,6 +66,15 @@ import TraineeProgramAssessment
 import ConsultationBooking
     from "./components/ConsultationBooking/ConsultationBooking";
 
+import TraineeApprenticeship
+    from "./pages/Services/TraineeApprenticeship/TraineeApprenticeship";
+
+import NewZealandTraineeApprenticeship
+    from "./pages/Services/TraineeApprenticeship/NewZealandTraineeApprenticeship";
+
+import AustraliaTraineeApprenticeship
+    from "./pages/Services/TraineeApprenticeship/AustraliaTraineeApprenticeship";
+
 /* ======================================================
    CLIENT PORTAL PAGES
 ====================================================== */
@@ -105,6 +115,9 @@ import Profile
 import MyAssessments
     from "./pages/Client/MyAssessments";
 
+import ClientChat
+    from "./pages/Client/ClientChat";
+
 /* ======================================================
    AUTHENTICATION
 ====================================================== */
@@ -125,7 +138,7 @@ import PaymentCallback
     from "./pages/Client/PaymentCallback";
 
 /* ======================================================
-   ADMIN OPERATIONS
+   ADMIN DASHBOARD
 ====================================================== */
 
 import AdminLayout
@@ -188,18 +201,30 @@ import AdminStaffDetails
 import AdminCreateStaff
     from "./pages/admin/staff-management/AdminCreateStaff";
 
-import StaffRoutes
-    from "./pages/admin/staff/staff.routes";
-
-/* ======================================================
-   ADMIN FINANCE
-====================================================== */
-
 import AdminFinance
     from "./pages/admin/finance/AdminFinance";
 
 import DestinationsPage
     from "./pages/admin/opportunities/destinations/DestinationsPage";
+
+import AdminAssessment
+    from "./pages/admin/Assessment/AdminAssessment";
+
+import AdminChat
+    from "./pages/admin/chat/AdminChat";
+
+import AdminSettings
+    from "./pages/admin/settings/AdminSettings";
+
+import AdminServiceEnquiries
+    from "./pages/admin/service-enquiries/AdminServiceEnquiries";
+
+/* ======================================================
+   STAFF PERMISSION HOOK
+====================================================== */
+
+import useStaffAccess
+    from "./pages/admin/staff/hooks/useStaffAccess";
 
 /* ======================================================
    WEBMAIL
@@ -209,46 +234,119 @@ import Webmailer
     from "./pages/Webmailer/Webmailer";
 
 /* ======================================================
+   CURRENT USER
+====================================================== */
+
+const getCurrentUser = () => {
+    try {
+        const storedUser = localStorage.getItem("colossus_user");
+
+        return storedUser ? JSON.parse(storedUser) : null;
+    } catch {
+        return null;
+    }
+};
+
+/* ======================================================
+   ACCESS DENIED
+====================================================== */
+
+function AccessDenied() {
+    return (
+        <div className="admin-access-denied">
+            <div className="admin-access-denied-card">
+
+                <div className="admin-access-denied-icon">
+                    !
+                </div>
+
+                <h2>Access Restricted</h2>
+
+                <p>
+                    You do not currently have permission to access
+                    this section of the Colossus Operations Portal.
+                </p>
+
+                <span>
+                    Contact your administrator if you believe you
+                    should have access.
+                </span>
+
+            </div>
+        </div>
+    );
+}
+
+/* ======================================================
+   DASHBOARD PERMISSION GUARD
+====================================================== */
+
+function DashboardPermissionRoute({
+    permission,
+    children,
+}) {
+    const user = getCurrentUser();
+
+    const role = String(user?.role || "")
+        .trim()
+        .toUpperCase();
+
+    const isAdmin = role === "ADMIN";
+    const isStaff = role === "STAFF";
+
+    const {
+        loading,
+        hasPermission,
+    } = useStaffAccess(isStaff);
+
+    // Administrators have unrestricted dashboard access.
+    if (isAdmin) {
+        return children;
+    }
+
+    // Wait until staff permissions have loaded.
+    if (isStaff && loading) {
+        return (
+            <div className="admin-route-loading">
+                <span className="admin-route-spinner" />
+                <p>Checking access...</p>
+            </div>
+        );
+    }
+
+    // Only staff with the required permission can continue.
+    if (isStaff && hasPermission(permission)) {
+        return children;
+    }
+
+    return <AccessDenied />;
+}
+
+/* ======================================================
+   ADMIN-ONLY ROUTES
+====================================================== */
+
+function AdminOnlyRoute() {
+    return (
+        <AdminRoleRoute allowedRoles={["ADMIN"]} />
+    );
+}
+
+/* ======================================================
    PUBLIC WEBSITE WHATSAPP BUTTON
 ====================================================== */
 
-
-import TraineeApprenticeship
-    from "./pages/Services/TraineeApprenticeship/TraineeApprenticeship";
-import NewZealandTraineeApprenticeship from "./pages/Services/TraineeApprenticeship/NewZealandTraineeApprenticeship";
-import AustraliaTraineeApprenticeship from "./pages/Services/TraineeApprenticeship/AustraliaTraineeApprenticeship";
-import AdminAssessment from "./pages/admin/Assessment/AdminAssessment";
-import AdminChat from "./pages/admin/chat/AdminChat";
-import ClientChat
-    from "./pages/Client/ClientChat";
-import AdminSettings from "./pages/admin/settings/AdminSettings";
-import AdminServiceEnquiries from "./pages/admin/service-enquiries/AdminServiceEnquiries";
-/**
- * Display the WhatsApp floating button on public website pages.
- *
- * Hide it on:
- * - Admin operations
- * - Staff workspace
- * - Client portal
- * - Authentication pages
- * - Payment callback
- * - Webmail
- */
 function PublicWhatsAppFloat() {
     const { pathname } = useLocation();
 
     const isRestrictedArea =
         pathname === "/admin" ||
         pathname.startsWith("/admin/") ||
-
         pathname === "/portal" ||
         pathname.startsWith("/portal/") ||
-
         pathname === "/login" ||
         pathname === "/register" ||
-
         pathname === "/payment/callback" ||
-
         pathname === "/webmail";
 
     if (isRestrictedArea) {
@@ -265,9 +363,9 @@ function PublicWhatsAppFloat() {
 function App() {
     return (
         <BrowserRouter>
+
             <ScrollToTop />
 
-            {/* Public website floating WhatsApp button */}
             <PublicWhatsAppFloat />
 
             <Routes>
@@ -298,18 +396,14 @@ function App() {
                     }
                 />
 
-                {/* ======================================================
-                    PAYMENT CALLBACK
-                ====================================================== */}
+                {/* PAYMENT CALLBACK */}
 
                 <Route
                     path="/payment/callback"
                     element={<PaymentCallback />}
                 />
 
-                {/* ======================================================
-                    SERVICES
-                ====================================================== */}
+                {/* SERVICES */}
 
                 <Route
                     path="/services"
@@ -376,6 +470,7 @@ function App() {
                         </>
                     }
                 />
+
                 <Route
                     path="/services/new-zealand-trainee-apprenticeship"
                     element={
@@ -386,6 +481,7 @@ function App() {
                         </>
                     }
                 />
+
                 <Route
                     path="/services/australia-trainee-apprenticeship"
                     element={
@@ -397,9 +493,7 @@ function App() {
                     }
                 />
 
-                {/* ======================================================
-                    PATHWAYS CATALOGUE
-                ====================================================== */}
+                {/* PATHWAYS */}
 
                 <Route
                     path="/pathways"
@@ -412,18 +506,14 @@ function App() {
                     }
                 />
 
-                {/* ======================================================
-                    WEBINAR
-                ====================================================== */}
+                {/* WEBINAR */}
 
                 <Route
                     path="/irelandnursingwebinar"
                     element={<Webinar />}
                 />
 
-                {/* ======================================================
-                    OPPORTUNITIES
-                ====================================================== */}
+                {/* OPPORTUNITIES */}
 
                 <Route
                     path="/opportunities/:country"
@@ -447,9 +537,7 @@ function App() {
                     }
                 />
 
-                {/* ======================================================
-                    BLOG
-                ====================================================== */}
+                {/* BLOG */}
 
                 <Route
                     path="/blog"
@@ -473,9 +561,7 @@ function App() {
                     }
                 />
 
-                {/* ======================================================
-                    SHOP
-                ====================================================== */}
+                {/* SHOP */}
 
                 <Route
                     path="/shop"
@@ -488,9 +574,7 @@ function App() {
                     }
                 />
 
-                {/* ======================================================
-                    CONTACT
-                ====================================================== */}
+                {/* CONTACT */}
 
                 <Route
                     path="/contact"
@@ -503,9 +587,7 @@ function App() {
                     }
                 />
 
-                {/* ======================================================
-                    PUBLIC MIGRATION ASSESSMENT
-                ====================================================== */}
+                {/* PUBLIC ASSESSMENT */}
 
                 <Route
                     path="/free-assessment"
@@ -518,11 +600,6 @@ function App() {
                     }
                 />
 
-                {/* ======================================================
-                    TRAINEE PROGRAM ASSESSMENT
-                    Shared by Australia and New Zealand
-                ====================================================== */}
-
                 <Route
                     path="/trainee-program-assessment"
                     element={
@@ -534,9 +611,7 @@ function App() {
                     }
                 />
 
-                {/* ======================================================
-                    CONSULTATION
-                ====================================================== */}
+                {/* CONSULTATION */}
 
                 <Route
                     path="/consultation"
@@ -554,9 +629,7 @@ function App() {
                     element={<ConsultationPaymentSuccess />}
                 />
 
-                {/* ======================================================
-                    WEBMAIL
-                ====================================================== */}
+                {/* WEBMAIL */}
 
                 <Route
                     path="/webmail"
@@ -564,7 +637,7 @@ function App() {
                 />
 
                 {/* ======================================================
-                    CLIENT AUTHENTICATION
+                    AUTHENTICATION
                 ====================================================== */}
 
                 <Route
@@ -577,232 +650,386 @@ function App() {
                     element={<Register />}
                 />
 
-                {/* ======================================================
-                    SHARED OPERATIONS LOGIN
-                ====================================================== */}
-
                 <Route
                     path="/admin/login"
                     element={<AdminLogin />}
                 />
 
                 {/* ======================================================
-                    ADMIN OPERATIONS PORTAL
-                    ADMIN ONLY
+                    SHARED ADMIN AND STAFF DASHBOARD
                 ====================================================== */}
 
                 <Route
                     element={
                         <AdminRoleRoute
-                            allowedRoles={["ADMIN"]}
+                            allowedRoles={["ADMIN", "STAFF"]}
                         />
                     }
                 >
+
                     <Route
                         path="/admin"
                         element={<AdminLayout />}
                     >
-                        {/* ADMIN OVERVIEW */}
+
+                        {/* OVERVIEW */}
 
                         <Route
                             index
-                            element={<AdminOverview />}
-                        />
-
-                        <Route path="settings" element={<AdminSettings />} />
-                        <Route
-                            path="/admin/service-enquiries"
-                            element={<AdminServiceEnquiries />}
-                        />
-
-                        {/* CLIENT CHAT */}
-                        <Route
-                            path="chat"
-                            element={<AdminChat />}
-                        />
-
-                        {/* APPLICATIONS */}
-
-                        <Route
-                            path="applications"
-                            element={<AdminApplications />}
-                        />
-
-                        {/* TRAINEE ASSESSMENTS */}
-                        <Route
-                            path="assessments"
-                            element={<AdminAssessment />}
-                        />
-
-                        <Route
-                            path="applications/:id"
-                            element={<AdminApplicationDetails />}
-                        />
-
-                        {/* OPPORTUNITIES */}
-
-                        <Route
-                            path="opportunities"
-                            element={<AdminOpportunities />}
-                        />
-
-                        <Route
-                            path="opportunities/new"
-                            element={<OpportunityForm />}
-                        />
-
-                        <Route
-                            path="opportunities/:id/edit"
-                            element={<OpportunityForm />}
-                        />
-
-                        <Route
-                            path="opportunities/destinations"
-                            element={<DestinationsPage />}
-                        />
-
-                        {/* CONSULTATIONS */}
-
-                        <Route
-                            path="consultations"
-                            element={<AdminConsultations />}
-                        />
-
-                        {/* FINANCE */}
-
-                        <Route
-                            path="finance"
-                            element={<AdminFinance />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="dashboard.view"
+                                >
+                                    <AdminOverview />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         {/* CLIENTS */}
 
                         <Route
                             path="clients"
-                            element={<AdminClients />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="clients.view"
+                                >
+                                    <AdminClients />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         <Route
                             path="clients/:id"
-                            element={<AdminClientDetails />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="clients.view"
+                                >
+                                    <AdminClientDetails />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        {/* APPLICATIONS */}
+
+                        <Route
+                            path="applications"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="applications.view"
+                                >
+                                    <AdminApplications />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        <Route
+                            path="applications/:id"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="applications.view"
+                                >
+                                    <AdminApplicationDetails />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        {/* CONSULTATIONS */}
+
+                        <Route
+                            path="consultations"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="applications.view"
+                                >
+                                    <AdminConsultations />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        {/* ASSESSMENTS */}
+
+                        <Route
+                            path="assessments"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="assessments.view"
+                                >
+                                    <AdminAssessment />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        {/* OPPORTUNITIES */}
+
+                        <Route
+                            path="opportunities"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="opportunities.view"
+                                >
+                                    <AdminOpportunities />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        <Route
+                            path="opportunities/new"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="opportunities.view"
+                                >
+                                    <OpportunityForm />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        <Route
+                            path="opportunities/:id/edit"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="opportunities.view"
+                                >
+                                    <OpportunityForm />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        <Route
+                            path="opportunities/destinations"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="opportunities.view"
+                                >
+                                    <DestinationsPage />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         {/* DOCUMENTS */}
 
                         <Route
                             path="documents"
-                            element={<AdminDocuments />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="documents.view"
+                                >
+                                    <AdminDocuments />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
-                        {/* PUBLIC FORM SUBMISSIONS */}
+                        {/* CHAT */}
+
+                        <Route
+                            path="chat"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="chat.view"
+                                >
+                                    <AdminChat />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        {/* FORMS */}
 
                         <Route
                             path="forms"
-                            element={<AdminForms />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="forms.view"
+                                >
+                                    <AdminForms />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         <Route
                             path="forms/:formKey"
-                            element={<AdminFormSubmissions />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="forms.view"
+                                >
+                                    <AdminFormSubmissions />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         <Route
                             path="forms/:formKey/:submissionId"
-                            element={<AdminFormSubmissionDetails />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="forms.view"
+                                >
+                                    <AdminFormSubmissionDetails />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         <Route
                             path="forms/:formKey/:submissionId/documents/:documentId"
-                            element={<AdminFormSubmissionDocumentViewer />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="forms.view"
+                                >
+                                    <AdminFormSubmissionDocumentViewer />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        {/* SERVICE ENQUIRIES */}
+
+                        <Route
+                            path="service-enquiries"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="service-enquiries.view"
+                                >
+                                    <AdminServiceEnquiries />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         {/* BLOG */}
 
                         <Route
                             path="blog"
-                            element={<AdminBlog />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="blog.view"
+                                >
+                                    <AdminBlog />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         <Route
                             path="blog/new"
-                            element={<AdminBlogEditor />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="blog.create"
+                                >
+                                    <AdminBlogEditor />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         <Route
                             path="blog/:id/edit"
-                            element={<AdminBlogEditor />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="blog.update"
+                                >
+                                    <AdminBlogEditor />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        {/* FINANCE */}
+
+                        <Route
+                            path="finance"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="finance.view"
+                                >
+                                    <AdminFinance />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
                         {/* NOTIFICATIONS */}
 
                         <Route
                             path="notifications"
-                            element={<AdminNotifications />}
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="notifications.view"
+                                >
+                                    <AdminNotifications />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
-                        {/* STAFF MANAGEMENT */}
+                        {/* SETTINGS */}
+
+                        <Route
+                            path="settings"
+                            element={
+                                <DashboardPermissionRoute
+                                    permission="settings.view"
+                                >
+                                    <AdminSettings />
+                                </DashboardPermissionRoute>
+                            }
+                        />
+
+                        {/* ==================================================
+    STAFF MANAGEMENT
+================================================== */}
+
+                        <Route
+                            path="staff"
+                            element={
+                                <DashboardPermissionRoute permission="staff.view">
+                                    <AdminStaff />
+                                </DashboardPermissionRoute>
+                            }
+                        />
 
                         <Route
                             path="staff-management"
-                            element={<AdminStaff />}
+                            element={
+                                <DashboardPermissionRoute permission="staff.view">
+                                    <AdminStaff />
+                                </DashboardPermissionRoute>
+                            }
                         />
 
-                        <Route
-                            path="staff-management/new"
-                            element={<AdminCreateStaff />}
-                        />
+                        {/* ADMIN-ONLY STAFF OPERATIONS */}
 
-                        <Route
-                            path="staff-management/:id"
-                            element={<AdminStaffDetails />}
-                        />
+                        <Route element={<AdminOnlyRoute />}>
+                            <Route
+                                path="staff/new"
+                                element={<AdminCreateStaff />}
+                            />
+
+                            <Route
+                                path="staff/:id"
+                                element={<AdminStaffDetails />}
+                            />
+
+                            <Route
+                                path="staff-management/new"
+                                element={<AdminCreateStaff />}
+                            />
+
+                            <Route
+                                path="staff-management/:id"
+                                element={<AdminStaffDetails />}
+                            />
+                        </Route>
+
                     </Route>
                 </Route>
 
                 {/* ======================================================
-                    STAFF OPERATIONS WORKSPACE
-                    STAFF ONLY
-                ====================================================== */}
-
-                <Route
-                    element={
-                        <AdminRoleRoute
-                            allowedRoles={["STAFF"]}
-                        />
-                    }
-                >
-                    <Route
-                        path="/admin"
-                        element={<AdminLayout />}
-                    >
-                        <Route
-                            path="staff/*"
-                            element={<StaffRoutes />}
-                        />
-                    </Route>
-                </Route>
-
-                {/* ======================================================
-                    PROTECTED CLIENT PORTAL
+                    CLIENT PORTAL
                 ====================================================== */}
 
                 <Route
                     element={<ProtectedRoute />}
                 >
+
                     <Route
                         path="/portal"
                         element={<PortalLayout />}
                     >
-                        {/* CLIENT DASHBOARD */}
 
                         <Route
                             index
                             element={<ClientDashboard />}
                         />
-
-
-
-                        {/* CLIENT APPLICATIONS */}
 
                         <Route
                             path="applications"
@@ -819,8 +1046,6 @@ function App() {
                             element={<ApplicationDetail />}
                         />
 
-                        {/* CLIENT DOCUMENTS */}
-
                         <Route
                             path="documents"
                             element={<Documents />}
@@ -836,40 +1061,31 @@ function App() {
                             element={<DocumentViewer />}
                         />
 
-                        {/* CLIENT FINANCE */}
-
                         <Route
                             path="finance"
                             element={<ClientFinance />}
                         />
-
-                        {/* CLIENT UPDATES */}
 
                         <Route
                             path="updates"
                             element={<ClientUpdates />}
                         />
 
-                        {/* CLIENT PROFILE */}
-
                         <Route
                             path="profile"
                             element={<Profile />}
                         />
-
-                        {/* CLIENT ASSESSMENTS */}
 
                         <Route
                             path="assessments"
                             element={<MyAssessments />}
                         />
 
-                        {/* CLIENT ELIGIBILITY ASSESSMENT */}
-
                         <Route
                             path="assessment"
                             element={<Assessment />}
                         />
+
                     </Route>
                 </Route>
 

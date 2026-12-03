@@ -1,7 +1,5 @@
-
 import React from "react";
-
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 import {
     HiOutlineViewGrid,
@@ -12,27 +10,24 @@ import {
     HiOutlineUserGroup,
     HiOutlineLogout,
     HiOutlineBriefcase,
-    HiOutlineViewBoards,
-    HiOutlineCollection,
     HiOutlinePencilAlt,
     HiOutlineCurrencyDollar,
     HiOutlineClipboardCheck,
     HiOutlineChatAlt2,
     HiOutlineInbox,
+    HiOutlineCollection,
     HiOutlineCog,
 } from "react-icons/hi";
 
 import authService from "../../../services/authService";
 
-import useStaffAccess from "../staff/hooks/useStaffAccess";
-
 import "./AdminSidebar.css";
 
 /* ==========================================================================
-   ADMIN NAVIGATION
+   SHARED ADMIN AND STAFF NAVIGATION
 ========================================================================== */
 
-const adminNavigation = [
+const navigation = [
     {
         label: "Overview",
         path: "/admin",
@@ -106,113 +101,10 @@ const adminNavigation = [
 ];
 
 /* ==========================================================================
-   STAFF NAVIGATION
-========================================================================== */
-
-const staffNavigation = [
-    {
-        label: "My Workspace",
-        path: "/admin/staff",
-        icon: HiOutlineBriefcase,
-        permission: "dashboard.view",
-    },
-    {
-        label: "Application Pipeline",
-        path: "/admin/staff/applications",
-        icon: HiOutlineViewBoards,
-        permission: "applications.view",
-    },
-    {
-        label: "Website Enquiries",
-        path: "/admin/staff/form-submissions",
-        icon: HiOutlineCollection,
-        permission: "forms.view",
-    },
-    {
-        label: "Service Enquiries",
-        path: "/admin/service-enquiries",
-        icon: HiOutlineInbox,
-        permission: "forms.view",
-    },
-    {
-        label: "Notifications",
-        path: "/admin/notifications",
-        icon: HiOutlineBell,
-    },
-];
-
-/* ==========================================================================
-   ACTIVE PATH HANDLING
-========================================================================== */
-
-const isPathActive = (pathname, path) => {
-    if (path === "/admin" || path === "/admin/staff") {
-        return pathname === path;
-    }
-
-    return pathname === path || pathname.startsWith(`${path}/`);
-};
-
-/* ==========================================================================
    ADMIN SIDEBAR
 ========================================================================== */
 
 const AdminSidebar = () => {
-    const location = useLocation();
-
-    /* ----------------------------------------------------------------------
-       CURRENT USER
-    ---------------------------------------------------------------------- */
-
-    let user = null;
-
-    try {
-        const storedUser = localStorage.getItem("colossus_user");
-
-        if (storedUser) {
-            user = JSON.parse(storedUser);
-        }
-    } catch {
-        user = null;
-    }
-
-    /* ----------------------------------------------------------------------
-       USER ROLE
-    ---------------------------------------------------------------------- */
-
-    const role = String(user?.role || "")
-        .trim()
-        .toUpperCase();
-
-    const isStaff = role === "STAFF";
-
-    /* ----------------------------------------------------------------------
-       STAFF ACCESS
-    ---------------------------------------------------------------------- */
-
-    const {
-        loading: accessLoading,
-        hasPermission,
-    } = useStaffAccess(isStaff);
-
-    /* ----------------------------------------------------------------------
-       NAVIGATION
-    ---------------------------------------------------------------------- */
-
-    const navigation = isStaff
-        ? staffNavigation.filter((item) => {
-            if (!item.permission) {
-                return true;
-            }
-
-            if (accessLoading) {
-                return true;
-            }
-
-            return hasPermission(item.permission);
-        })
-        : adminNavigation;
-
     /* ----------------------------------------------------------------------
        LOGOUT
     ---------------------------------------------------------------------- */
@@ -228,11 +120,7 @@ const AdminSidebar = () => {
 
     return (
         <aside className="admin-sidebar">
-
-            {/* SIDEBAR TOP */}
-
             <div className="admin-sidebar-top">
-
                 {/* BRAND */}
 
                 <div className="admin-brand">
@@ -251,78 +139,22 @@ const AdminSidebar = () => {
                     </div>
                 </div>
 
-                {/* NAVIGATION */}
+                {/* SHARED NAVIGATION */}
 
                 <nav className="admin-navigation">
-
-                    {isStaff && (
-                        <div className="admin-navigation-section">
-                            <span>Workspace</span>
-                        </div>
-                    )}
-
                     {navigation.map((item) => {
                         const Icon = item.icon;
 
-                        /* DISABLED ADMIN ITEMS */
-
-                        if (!isStaff && item.disabled) {
-                            return (
-                                <div
-                                    key={item.label}
-                                    className="admin-nav-item admin-nav-item-disabled"
-                                    aria-disabled="true"
-                                >
-                                    <Icon className="admin-nav-icon" />
-
-                                    <span>{item.label}</span>
-
-                                    <small>Not available</small>
-                                </div>
-                            );
-                        }
-
-                        /* STAFF NAVIGATION */
-
-                        if (isStaff) {
-                            const active = isPathActive(
-                                location.pathname,
-                                item.path
-                            );
-
-                            return (
-                                <NavLink
-                                    key={item.label}
-                                    to={item.path}
-                                    end={item.path === "/admin/staff"}
-                                    className={
-                                        active
-                                            ? "admin-nav-item admin-nav-item-active"
-                                            : "admin-nav-item"
-                                    }
-                                >
-                                    <span className="admin-nav-icon-wrapper">
-                                        <Icon className="admin-nav-icon" />
-                                    </span>
-
-                                    <span className="admin-nav-label">
-                                        {item.label}
-                                    </span>
-                                </NavLink>
-                            );
-                        }
-
-                        /* ADMIN NAVIGATION */
-
                         return (
                             <NavLink
-                                key={item.label}
+                                key={item.path}
                                 to={item.path}
                                 end={item.path === "/admin"}
                                 className={({ isActive }) =>
-                                    `admin-nav-item ${isActive
-                                        ? "admin-nav-item-active"
-                                        : ""
+                                    `admin-nav-item ${
+                                        isActive
+                                            ? "admin-nav-item-active"
+                                            : ""
                                     }`
                                 }
                             >
@@ -332,16 +164,12 @@ const AdminSidebar = () => {
                             </NavLink>
                         );
                     })}
-
                 </nav>
             </div>
 
             {/* SIDEBAR BOTTOM */}
 
             <div className="admin-sidebar-bottom">
-
-                {/* LOGOUT */}
-
                 <button
                     type="button"
                     className="admin-logout-button"
@@ -351,9 +179,7 @@ const AdminSidebar = () => {
 
                     <span>Logout</span>
                 </button>
-
             </div>
-
         </aside>
     );
 };

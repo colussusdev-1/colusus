@@ -6,6 +6,8 @@
     color: #172033;
 }
 
+/* HEADER */
+
 .admin-staff-details-header {
     display: flex;
     align-items: flex-end;
@@ -51,6 +53,8 @@
     align-items: center;
     gap: 10px;
 }
+
+/* BUTTONS */
 
 .admin-staff-primary-button,
 .admin-staff-secondary-button,
@@ -113,6 +117,8 @@
     opacity: 0.55;
 }
 
+/* FEEDBACK */
+
 .admin-staff-feedback {
     display: flex;
     align-items: center;
@@ -135,6 +141,8 @@
     border-color: #cce6d7;
     color: #28734b;
 }
+
+/* PROFILE CARD */
 
 .admin-staff-profile-card {
     display: flex;
@@ -191,6 +199,8 @@
     font-size: 13px;
 }
 
+/* PROFILE EDIT FORM */
+
 .admin-staff-edit-card {
     margin-top: 14px;
     padding: 24px;
@@ -211,7 +221,7 @@
 
 .admin-staff-edit-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 17px;
 }
 
@@ -221,7 +231,7 @@
     gap: 7px;
 }
 
-.admin-staff-edit-grid label>span {
+.admin-staff-edit-grid label > span {
     color: #475569;
     font-size: 11px;
     font-weight: 650;
@@ -265,29 +275,7 @@
     border-top: 1px solid #edf0f3;
 }
 
-@media (max-width: 900px) {
-
-    .admin-staff-edit-grid {
-        grid-template-columns: 1fr 1fr;
-    }
-
-}
-
-@media (max-width: 650px) {
-
-    .admin-staff-edit-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .admin-staff-edit-actions {
-        flex-direction: column-reverse;
-    }
-
-    .admin-staff-edit-actions button {
-        width: 100%;
-    }
-
-}
+/* STAFF STATUS */
 
 .admin-staff-status {
     display: inline-flex;
@@ -297,7 +285,7 @@
     font-weight: 650;
 }
 
-.admin-staff-status>span {
+.admin-staff-status > span {
     width: 7px;
     height: 7px;
     border-radius: 50%;
@@ -312,9 +300,11 @@
     color: #9a5a28;
 }
 
+/* STAFF INFORMATION */
+
 .admin-staff-information-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin-top: 14px;
     border: 1px solid #e4e9ef;
     border-radius: 10px;
@@ -350,6 +340,8 @@
     white-space: nowrap;
 }
 
+/* ACCESS SECTION */
+
 .admin-staff-access-section {
     margin-top: 34px;
 }
@@ -376,9 +368,11 @@
     line-height: 1.5;
 }
 
+/* ACCESS SUMMARY */
+
 .admin-staff-access-summary {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-bottom: 14px;
     border: 1px solid #e4e9ef;
     border-radius: 9px;
@@ -386,12 +380,12 @@
     overflow: hidden;
 }
 
-.admin-staff-access-summary>div {
+.admin-staff-access-summary > div {
     padding: 16px 19px;
     border-right: 1px solid #e9edf2;
 }
 
-.admin-staff-access-summary>div:last-child {
+.admin-staff-access-summary > div:last-child {
     border-right: 0;
 }
 
@@ -408,6 +402,8 @@
     color: #7b8795;
     font-size: 11px;
 }
+
+/* PERMISSION LIST */
 
 .admin-staff-permission-list {
     border: 1px solid #e4e9ef;
@@ -442,7 +438,7 @@
     background: #fafbfd;
 }
 
-.admin-staff-permission-group-header>div {
+.admin-staff-permission-group-header > div {
     display: flex;
     align-items: baseline;
     gap: 10px;
@@ -458,6 +454,7 @@
 }
 
 .permission-chevron {
+    flex-shrink: 0;
     color: #8490a0;
     transition: transform 160ms ease;
 }
@@ -547,9 +544,12 @@
     color: #28734b;
 }
 
+/* PERMISSION ACTION BUTTONS */
+
 .permission-action {
     width: 30px;
     height: 30px;
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -558,6 +558,10 @@
     background: #fff;
     color: #8994a2;
     cursor: pointer;
+    transition:
+        border-color 150ms ease,
+        background 150ms ease,
+        color 150ms ease;
 }
 
 .permission-action:hover {
@@ -577,6 +581,13 @@
     color: #a33a3a;
 }
 
+.permission-action:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* LOADING */
+
 .admin-staff-details-loading {
     min-height: 400px;
     display: flex;
@@ -591,6 +602,8 @@
     animation: adminStaffSpin 900ms linear infinite;
 }
 
+/* ERROR */
+
 .admin-staff-details-error {
     max-width: 480px;
     margin: 90px auto;
@@ -601,7 +614,7 @@
     text-align: center;
 }
 
-.admin-staff-details-error>svg {
+.admin-staff-details-error > svg {
     width: 28px;
     height: 28px;
     color: #a33a3a;
@@ -630,16 +643,19 @@
     cursor: pointer;
 }
 
+/* ANIMATIONS */
+
 @keyframes adminStaffSpin {
     to {
         transform: rotate(360deg);
     }
 }
 
-@media (max-width: 1000px) {
+/* TABLET */
 
+@media (max-width: 1000px) {
     .admin-staff-information-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .admin-staff-info-item:nth-child(2) {
@@ -650,18 +666,14 @@
         border-bottom: 1px solid #e9edf2;
     }
 
-    .admin-staff-access-summary {
-        grid-template-columns: repeat(3, 1fr);
-    }
-
     .admin-staff-permission-state {
         flex-wrap: wrap;
     }
-
 }
 
-@media (max-width: 760px) {
+/* MOBILE */
 
+@media (max-width: 760px) {
     .admin-staff-details {
         padding: 22px 18px 40px;
     }
@@ -714,12 +726,12 @@
         grid-template-columns: 1fr;
     }
 
-    .admin-staff-access-summary>div {
+    .admin-staff-access-summary > div {
         border-right: 0;
         border-bottom: 1px solid #e9edf2;
     }
 
-    .admin-staff-access-summary>div:last-child {
+    .admin-staff-access-summary > div:last-child {
         border-bottom: 0;
     }
 
@@ -732,5 +744,37 @@
         width: 100%;
         justify-content: flex-start;
     }
+}
 
+/* SMALL MOBILE */
+
+@media (max-width: 650px) {
+    .admin-staff-edit-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-staff-edit-actions {
+        flex-direction: column-reverse;
+    }
+
+    .admin-staff-edit-actions button {
+        width: 100%;
+    }
+
+    .admin-staff-heading h1 {
+        font-size: 25px;
+    }
+
+    .admin-staff-profile-card,
+    .admin-staff-edit-card {
+        padding: 18px;
+    }
+
+    .admin-staff-permission-group-header {
+        padding: 15px;
+    }
+
+    .admin-staff-permission-row {
+        padding: 13px 15px;
+    }
 }
