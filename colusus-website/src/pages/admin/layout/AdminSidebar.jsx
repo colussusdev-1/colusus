@@ -356,43 +356,7 @@ const AdminSidebar = () => {
             {/* SIDEBAR BOTTOM */}
 
             <div className="admin-sidebar-bottom">
-                {/* USER PROFILE */}
-
-                {isStaff ? (
-                    <NavLink
-                        to="/admin/staff"
-                        className="admin-profile-link"
-                    >
-                        <div className="admin-avatar">
-                            {avatar || "U"}
-                        </div>
-
-                        <div className="admin-profile-info">
-                            <strong>{displayName}</strong>
-                            <span>{displayRole}</span>
-                        </div>
-
-                        <HiOutlineUserCircle className="admin-profile-icon" />
-                    </NavLink>
-                ) : (
-                    <div
-                        className="admin-profile-link admin-profile-link-disabled"
-                        aria-disabled="true"
-                    >
-                        <div className="admin-avatar">
-                            {avatar || "U"}
-                        </div>
-
-                        <div className="admin-profile-info">
-                            <strong>{displayName}</strong>
-                            <span>{displayRole}</span>
-                        </div>
-
-                        <HiOutlineUserCircle className="admin-profile-icon" />
-
-                        <small>Not available</small>
-                    </div>
-                )}
+               
 
                 {/* LOGOUT */}
 
