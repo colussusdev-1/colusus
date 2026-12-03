@@ -18,7 +18,7 @@ function OffersHeader({
 
     const handleOpenCatalogue = () => {
         window.open(
-            "/opportunities",
+            "/pathways",
             "_blank",
             "noopener,noreferrer"
         );
