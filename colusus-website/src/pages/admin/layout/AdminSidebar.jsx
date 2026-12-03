@@ -66,7 +66,7 @@ const adminNavigation = [
 
     // CLIENT COMMUNICATION
     {
-        label: "Chat",
+        label: "Support Chat",
         path: "/admin/chat",
         icon: HiOutlineChatAlt2,
     },
@@ -105,12 +105,7 @@ const adminNavigation = [
         path: "/admin/staff-management",
         icon: HiOutlineUserGroup,
     },
-    {
-        label: "Activity",
-        path: "/admin/activity",
-        icon: HiOutlineClock,
-        disabled: true,
-    },
+   
 ];
 
 /* ==========================================================================
